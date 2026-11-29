@@ -131,9 +131,10 @@ class ModelTrainingTests(MachineLearningTestCase):
             1,
         )
         sample = result.split.test.iloc[0].to_dict()
-        factors = explain_model_prediction(result.selected, sample)
-        self.assertEqual(len(factors), 3)
-        self.assertTrue(all("feature" in factor for factor in factors))
+        for version in result.candidates:
+            factors = explain_model_prediction(version, sample)
+            self.assertEqual(len(factors), 3)
+            self.assertTrue(all("feature" in factor for factor in factors))
 
     def test_split_uses_latest_term_and_disjoint_student_groups(self):
         from models.training import load_training_dataset, split_training_dataset
