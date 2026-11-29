@@ -231,6 +231,54 @@ class FeatureSnapshotBuildTests(FeatureSnapshotTestCase):
         batch.refresh_from_db()
         self.assertEqual(batch.status, "FEATURE_FAILED")
 
+    def test_builds_snapshot_for_5000_records(self):
+        teacher = self.make_user("teacher-a", "TEACHER")
+        offering, _ = self.make_enrollment(teacher, "BASE")
+        Student = apps.get_model("academics", "Student")
+        Enrollment = apps.get_model("academics", "Enrollment")
+        DatasetBatch = apps.get_model("data_imports", "DatasetBatch")
+        ProcessRecord = apps.get_model("data_imports", "ProcessRecord")
+        students = Student.objects.bulk_create(
+            [
+                Student(student_no=f"S{index:05d}", display_name=f"学生{index}")
+                for index in range(5000)
+            ],
+            batch_size=1000,
+        )
+        enrollments = Enrollment.objects.bulk_create(
+            [
+                Enrollment(student=student, course_offering=offering)
+                for student in students
+            ],
+            batch_size=1000,
+        )
+        batch = DatasetBatch.objects.create(
+            import_type="PROCESS",
+            uploaded_by=teacher,
+            source_file="dataset_batches/smoke.csv",
+            original_filename="smoke.csv",
+            file_sha256="a" * 64,
+            file_size=1,
+            status="VALIDATED",
+        )
+        ProcessRecord.objects.bulk_create(
+            [
+                ProcessRecord(
+                    batch=batch,
+                    enrollment=enrollment,
+                    observed_through_week=8,
+                    data_updated_at=offering.cutoff_at,
+                )
+                for enrollment in enrollments
+            ],
+            batch_size=1000,
+        )
+
+        snapshot = self.build_snapshot(batch, offering, teacher).snapshot
+
+        self.assertEqual(snapshot.record_count, 5000)
+        self.assertEqual(snapshot.records.count(), 5000)
+
 
 class FeatureSnapshotPageTests(FeatureSnapshotTestCase):
     def test_anonymous_user_is_redirected_to_login(self):
