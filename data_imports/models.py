@@ -29,6 +29,9 @@ class DatasetBatch(models.Model):
         VALIDATING = "VALIDATING", "校验中"
         VALIDATED = "VALIDATED", "校验通过"
         VALIDATION_FAILED = "VALIDATION_FAILED", "校验失败"
+        FEATURE_BUILDING = "FEATURE_BUILDING", "构建特征中"
+        FEATURE_READY = "FEATURE_READY", "特征已就绪"
+        FEATURE_FAILED = "FEATURE_FAILED", "特征构建失败"
 
     import_type = models.CharField(max_length=32, choices=ImportType.choices)
     uploaded_by = models.ForeignKey(

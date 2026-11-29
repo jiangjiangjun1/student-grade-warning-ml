@@ -28,5 +28,6 @@ urlpatterns = [
         name="login",
     ),
     path("imports/", include("data_imports.urls")),
+    path("features/", include("features.urls")),
     path("admin/", admin.site.urls),
 ]
