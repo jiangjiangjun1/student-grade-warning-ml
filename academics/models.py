@@ -75,6 +75,7 @@ class CourseOffering(models.Model):
         on_delete=models.PROTECT,
         related_name="course_offerings",
     )
+    cutoff_week = models.PositiveSmallIntegerField(default=8)
     start_at = models.DateTimeField()
     end_at = models.DateTimeField()
     cutoff_at = models.DateTimeField()
@@ -90,6 +91,10 @@ class CourseOffering(models.Model):
             models.CheckConstraint(
                 condition=Q(start_at__lt=F("end_at")),
                 name="offering_start_before_end",
+            ),
+            models.CheckConstraint(
+                condition=Q(cutoff_week__gte=1),
+                name="offering_cutoff_week_positive",
             ),
             models.CheckConstraint(
                 condition=Q(cutoff_at__gte=F("start_at"))
