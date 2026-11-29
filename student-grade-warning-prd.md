@@ -471,18 +471,30 @@ V1 不建设独立机器学习微服务，模型训练和批量推理在后台�
 
 ### 9.3 核心内部接口
 
-| 接口/函数 | 输入 | 输出与约束 |
-|---|---|---|
-| `validate_dataset(file, user)` | CSV、当前用户 | 数据集批次、行级错误、是否可继续 |
-| `build_feature_snapshot(batch_id, cutoff_at)` | 数据批次、预测时点 | FeatureSnapshot，不包含期末字段 |
-| `train_model(dataset_version, algorithm, params)` | 固定数据切分与参数 | ModelVersion、指标和模型文件 |
-| `run_batch_prediction(snapshot_id, model_version_id, threshold_version)` | 快照、模型、阈值 | PredictionRun 与每条 PredictionRecord |
-| `acknowledge_warning(prediction_id, user)` | 预警、教师 | 创建或更新 InterventionCase |
-| `record_intervention(case_id, payload, user)` | 措施、计划、状态 | 追加 InterventionUpdate |
-| `evaluate_predictions(prediction_run_id, followup_batch_id)` | 预测批次、回验批次 | 指标表、混淆矩阵和命中明细 |
-| `export_report(scope, filters, user)` | 当前用户与筛选条件 | 仅当前权限范围的 CSV/XLSX 或静态报表 |
+| 编号 | 接口 | 输入 | 输出与关键约束 |
+|---|---|---|---|
+| `IF-01` | `import_dataset(file, import_type, actor)` | 文件、导入类型、操作者 | 创建只读 `DatasetBatch`；先校验文件类型、大小和哈希 |
+| `IF-02` | `validate_dataset(batch_id, actor)` | 批次、操作者 | 输出全部行级错误、总错误数和可继续标志；阻断错误不得进入快照 |
+| `IF-03` | `build_feature_snapshot(batch_id, cutoff_at, actor)` | 批次、时点、操作者 | 创建快照和逐条特征记录；相同输入再次执行使用幂等键 |
+| `IF-04` | `train_model(dataset_version, algorithm, params, seed, actor)` | 数据版本、算法、参数、种子、操作者 | 仅教务可调用；保存可复现模型产物、指标和指纹 |
+| `IF-05` | `activate_model(model_version_id, actor)` | 模型、操作者 | 仅教务可调用；在事务中切换 ACTIVE 与 RETIRED |
+| `IF-06` | `run_batch_prediction(snapshot_id, model_id, threshold_id, scope, actor, request_key)` | 快照、模型、阈值、范围、操作者、请求键 | 教师范围强制过滤；全部 `PredictionRecord` 在同一事务提交 |
+| `IF-07` | `acknowledge_warning(prediction_id, actor)` | 预警、教师 | 创建或复用干预案例；不得修改原预测 |
+| `IF-08` | `record_intervention(case_id, payload, actor)` | 措施、计划、目标状态、操作者 | 校验状态转换；追加 `InterventionUpdate` |
+| `IF-09` | `import_followup(file, actor)` | 回验文件、操作者 | 创建独立回验批次；只能用于回验 |
+| `IF-10` | `evaluate_predictions(prediction_run_id, followup_batch_id, actor)` | 预测批次、回验批次、操作者 | 计算固定口径指标；保存 `EvaluationResult` 后不可变 |
+| `IF-11` | `export_report(scope, filters, actor)` | 范围、筛选、操作者 | 导出前计算可见记录数；输出范围和时间写入审计日志 |
 
 所有写操作执行 CSRF 校验和权限校验。批量训练与预测不得在 HTTP 请求内长时间阻塞页面，V1 可使用 Django 管理命令或单进程后台任务队列；若引入任务队列，任务 ID 必须与 PredictionRun 绑定。
+
+所有接口统一使用以下错误结果：
+
+- `PERMISSION_DENIED`：当前角色不具备某项功能权限。
+- `VALIDATION_FAILED`：输入不符合字段或业务契约。
+- `INVALID_STATE`：当前状态不允许该操作。
+- `NOT_FOUND`：对象不存在或不在当前用户可见范围内；教师按编号访问他人对象统一返回该结果。
+- `DUPLICATE_REQUEST`：相同幂等键已处理，返回已有结果。
+- `PROCESSING_FAILED`：后台任务失败，保存可定位摘要。
 
 ## 10. 页面与交互
 
@@ -554,27 +566,52 @@ V1 不建设独立机器学习微服务，模型训练和批量推理在后台�
 
 ### 12.1 数据批次状态
 
-`UPLOADED → VALIDATING → INVALID / VALIDATED → FEATURE_READY → PREDICTING → PREDICTED → CLOSED`
+| 编号 | 起始状态 | 动作 | 角色或系统 | 目标状态 |
+|---|---|---|---|---|
+| `ST-01` | `UPLOADED` | 开始校验 | 系统 | `VALIDATING` |
+| `ST-02` | `VALIDATING` | 校验通过 | 系统 | `VALIDATED` |
+| `ST-03` | `VALIDATING` | 校验失败 | 系统 | `VALIDATION_FAILED` |
+| `ST-04` | `VALIDATED` | 构建快照 | 系统 | `FEATURE_BUILDING` |
+| `ST-05` | `FEATURE_BUILDING` | 构建成功 | 系统 | `FEATURE_READY` |
+| `ST-06` | `FEATURE_BUILDING` | 构建失败 | 系统 | `FEATURE_FAILED` |
+| `ST-07` | `FEATURE_READY` | 归档且无运行中任务 | 教务管理者 | `CLOSED` |
 
-失败状态为 `VALIDATION_FAILED`、`FEATURE_FAILED` 或 `PREDICTION_FAILED`。失败批次不可被覆盖，修正时必须生成新批次。
+`VALIDATION_FAILED` 和 `FEATURE_FAILED` 为终止状态；失败批次不可覆盖，修正时必须生成新批次。数据批次状态不包含预测状态。`HISTORICAL_OUTCOME` 和 `FOLLOW_UP` 批次只使用到 `VALIDATED`，不得进入 `FEATURE_BUILDING`。
 
 ### 12.2 预测批次状态
 
-`QUEUED → RUNNING → SUCCEEDED / FAILED`
+| 编号 | 起始状态 | 动作 | 目标状态 |
+|---|---|---|---|
+| `ST-08` | `QUEUED` | 开始执行 | `RUNNING` |
+| `ST-09` | `RUNNING` | 全部记录成功 | `SUCCEEDED` |
+| `ST-10` | `RUNNING` | 执行失败 | `FAILED` |
+| `ST-11` | `FAILED` | 重试，尝试次数加一 | `QUEUED` |
 
-`SUCCEEDED` 后核心预测字段不可原地修改；如模型或阈值更新，必须生成新 PredictionRun。
+`request_key` 全系统唯一。重复提交相同请求键时返回已有预测批次，不创建新批次。`SUCCEEDED` 后核心预测字段不可原地修改；模型或阈值更新时必须生成新 PredictionRun。
 
-### 12.3 干预状态
+### 12.3 模型和阈值状态
 
-`PENDING → IN_PROGRESS → COMPLETED → FOLLOWED_UP`
-
-允许从 `PENDING` 或 `IN_PROGRESS` 取消并记录原因；已 `FOLLOWED_UP` 的记录只可追加说明，不可删除历史。
-
-### 12.4 模型状态
-
-`DRAFT → EVALUATED → ACTIVE → RETIRED`
+| 编号 | 起始状态 | 动作 | 目标状态 |
+|---|---|---|---|
+| `ST-12` | `DRAFT` | 训练和评估完成且产物完整 | `EVALUATED` |
+| `ST-13` | `EVALUATED` | 教务管理者确认启用 | `ACTIVE` |
+| `ST-14` | `ACTIVE` | 启用新模型 | `RETIRED` |
 
 同一预测批次只能引用一个 ModelVersion 和一个 ThresholdVersion。
+
+模型启用必须校验模型文件、特征 schema、指标和数据指纹。阈值版本使用 `DRAFT → ACTIVE → RETIRED`，P0 通过配置文件创建，P1 才提供管理界面。
+
+### 12.4 干预状态
+
+| 编号 | 起始状态 | 动作 | 目标状态 |
+|---|---|---|---|
+| `ST-15` | `PENDING` | 确认并开始干预 | `IN_PROGRESS` |
+| `ST-16` | `IN_PROGRESS` | 干预完成 | `COMPLETED` |
+| `ST-17` | `COMPLETED` | 匹配期末回验结果 | `FOLLOWED_UP` |
+| `ST-18` | `PENDING` | 取消并填写原因 | `CANCELLED` |
+| `ST-19` | `IN_PROGRESS` | 取消并填写原因 | `CANCELLED` |
+
+仅允许从 `PENDING` 或 `IN_PROGRESS` 取消并记录原因；已 `FOLLOWED_UP` 的记录只可追加说明，不可删除历史。所有状态修改同时生成 `InterventionUpdate`。
 
 ## 13. 指标追溯矩阵
 
