@@ -208,33 +208,118 @@ P0 可在配置文件中设置阈值，但预测记录必须保存当时使用�
 
 ### 6.3 数据约束
 
-- 学生课程记录唯一键为 `student_no + course_offering_id`。
+- `student_no + course_offering_id` 在同一 `PROCESS` 批次中唯一。
 - 分数范围为 0 至 100；比率范围为 0 至 1；计数不得为负。
-- 非数值、缺列、错误日期格式和越界周次必须产生可定位到行号与字段的校验错误。
-- 必需特征缺失时不得静默填充并生成高风险结论。关键字段完整度低于 80% 时标记“数据不足”。
-- 期末成绩单独回填，禁止与特征导入共用可进入模型的特征表。
-- 同一文件哈希重复导入时必须提示，不得重复生成快照或预测。
-- 原始批次只读保存，修正数据通过新批次完成。
+- 非数值、缺列、错误日期格式、禁止字段和越界周次必须产生可定位到行号、字段名和稳定错误码的校验错误。
+- 必需特征缺失时不得静默填充并生成高风险结论；关键特征完整度低于 80% 时标记“数据不足”。
+- 同一导入类型下，同一文件哈希重复导入必须阻断并返回已有批次，不得重复生成快照或预测。
+- 原始文件、文件哈希、行级错误和导入批次只读保存，修正数据必须通过新批次完成。
 
 ### 6.4 核心数据模型
 
-| 实体 | 关键字段 | 关系与约束 |
+| 编号 | 实体 | 关键字段与约束 |
 |---|---|---|
-| User | 账号、姓名、角色、状态 | 教师与教务管理者登录主体 |
-| Term | 学期代码、起止日期、总周数 | 预测时点与数据周期基准 |
-| Course | 课程代码、名称、学分、类型 | 可被多个课程班引用 |
-| CourseOffering | 学期、课程、班级、教师、cutoff_at | 教师数据范围的核心依据 |
-| Enrollment | 学生、课程班、状态 | `student_no + course_offering_id` 唯一 |
-| DatasetBatch | 文件哈希、导入人、状态、错误摘要 | 原始数据可追溯、只读 |
-| ProcessRecord | 学生、课程班、周次、聚合过程指标、产生时间 | 只保存预测时点前可使用的过程数据 |
-| FeatureSnapshot | 批次、特征 schema 版本、cutoff_at、特征 JSON | 与预测批次一一对应 |
-| ModelVersion | 算法、参数、训练数据指纹、指标、状态 | 同一时刻仅一个 ACTIVE 版本 |
-| PredictionRun | 快照、模型、阈值版本、状态、操作者 | 记录整个批量任务 |
-| PredictionRecord | 学生、课程班、概率、等级、top factors | 一个批次内每个学生课程记录唯一 |
-| InterventionCase | 预警、负责人、状态、干预摘要 | 不覆盖原始预测 |
-| InterventionUpdate | 时间、措施、进度、记录人 | 追加式过程记录 |
-| FollowUpResult | 期末总评、公布时间、数据批次 | 只用于回验，不作为特征 |
-| AuditLog | 操作者、动作、对象、时间、结果 | P0 记录关键事件，P1 提供查询界面 |
+| `DM-01` | `Student` | `student_no` 唯一；保存模拟姓名；不要求登录账号 |
+| `DM-02` | `UserProfile` | 与 Django `User` 一对一；角色为 `TEACHER` 或 `ADMIN` |
+| `DM-03` | `Term` | `code` 唯一；起止日期；默认总周数 16 |
+| `DM-04` | `Course` | `code` 唯一；名称、学分、类型 |
+| `DM-05` | `CourseOffering` | 学期、课程、教学班、教师、开始时间、结束时间、`cutoff_at`；业务键唯一 |
+| `DM-06` | `Enrollment` | `student_no + course_offering_id` 唯一；状态 |
+| `DM-07` | `DatasetBatch` | 导入类型、文件哈希、上传者、时间、状态、行数、错误摘要 |
+| `DM-08` | `ProcessRecord` | 批次、选课、观测周次、数据更新时间及 16 个过程特征 |
+| `DM-09` | `FeatureSnapshot` | 数据批次、`cutoff_at`、schema 版本、状态、记录数 |
+| `DM-10` | `FeatureRecord` | 快照、选课、特征 JSON、完整度；快照内选课唯一 |
+| `DM-11` | `HistoricalOutcome` | 历史训练样本标签、公布时间、导入批次 |
+| `DM-12` | `ModelVersion` | 算法、参数、种子、数据/切分指纹、schema 版本、产物和指标 |
+| `DM-13` | `ThresholdVersion` | 红黄蓝阈值、依据、创建时间、状态 |
+| `DM-14` | `PredictionRun` | 快照、模型、阈值、范围、请求键、尝试次数、状态和执行者 |
+| `DM-15` | `PredictionRecord` | 预测批次、选课、概率、等级、完整度、前三因素及版本引用 |
+| `DM-16` | `InterventionCase` | 一条预警对应一个案例；负责人、状态、计划和取消原因 |
+| `DM-17` | `InterventionUpdate` | 追加式措施、进度、记录人和时间 |
+| `DM-18` | `FollowUpResult` | 回验批次、选课、期末总评、公布时间 |
+| `DM-19` | `EvaluationResult` | 预测批次与回验批次组合、混淆矩阵、指标和生成时间 |
+| `DM-20` | `AuditLog` | 操作者、动作、对象类型、对象编号、时间、结果和摘要 |
+
+通用约束：
+
+- 业务历史不物理删除；对象使用状态或有效标记失效。
+- `PredictionRecord`、`FeatureRecord`、`InterventionUpdate`、`FollowUpResult` 和 `AuditLog` 为不可变记录。
+- 同一时刻最多一个 `ACTIVE` 模型和一个 `ACTIVE` 阈值版本。
+- 权限查询必须通过课程班授课关系或教务角色过滤，不能依赖前端隐藏。
+
+### 6.5 导入通道与 CSV 字段字典
+
+三条数据通道必须独立处理：
+
+| 导入类型 | 用途 | 是否可为模型标签 | 禁止进入特征 |
+|---|---|---|---|
+| `PROCESS` | 当前和历史课程的过程数据 | 否 | 不允许期末、补考和最终等级字段 |
+| `HISTORICAL_OUTCOME` | 为历史课程记录提供训练标签 | 是，仅作为标签 | 不允许进入任何快照或模型输入 |
+| `FOLLOW_UP` | 当前预测课程的期末回验 | 是，仅用于回验 | 不允许进入任何快照或模型输入 |
+
+`PROCESS` 与 `HISTORICAL_OUTCOME` 通过 `student_no + course_offering_id` 连接形成历史训练样本。`FOLLOW_UP` 只能与既有预测记录进行回验连接。
+
+#### 6.5.1 `PROCESS` 固定模板
+
+文件使用 UTF-8 编码 CSV，最大 10 MB；表头必须完全匹配，不接受未知字段。
+
+| 字段 | 类型 | 必填 | 规则 | 错误码 |
+|---|---|---|---|---|
+| `student_no` | 字符串 | 是 | 去除首尾空格后非空 | `INVALID_STUDENT_NO` |
+| `course_offering_id` | 字符串 | 是 | 必须存在且唯一映射一个课程班 | `UNKNOWN_COURSE_OFFERING` |
+| `observed_through_week` | 整数 | 是 | `1 <= value <= cutoff_week` | `INVALID_OBSERVATION_WEEK` |
+| `data_updated_at` | ISO 8601 时间 | 是 | 必须不晚于课程班 `cutoff_at` | `FEATURE_AFTER_CUTOFF` |
+| `assignment_completion_rate` | 小数 | 否 | `0 <= value <= 1` | `INVALID_RATE_RANGE` |
+| `assignment_average_score` | 小数 | 否 | `0 <= value <= 100` | `INVALID_SCORE_RANGE` |
+| `late_submission_count` | 整数 | 否 | `value >= 0` | `INVALID_NON_NEGATIVE_COUNT` |
+| `missing_submission_count` | 整数 | 否 | `value >= 0` | `INVALID_NON_NEGATIVE_COUNT` |
+| `quiz_completion_rate` | 小数 | 否 | `0 <= value <= 1` | `INVALID_RATE_RANGE` |
+| `quiz_average_score` | 小数 | 否 | `0 <= value <= 100` | `INVALID_SCORE_RANGE` |
+| `quiz_recent_delta` | 小数 | 否 | `-100 <= value <= 100` | `INVALID_SCORE_DELTA` |
+| `attendance_rate` | 小数 | 否 | `0 <= value <= 1` | `INVALID_RATE_RANGE` |
+| `absence_count` | 整数 | 否 | `value >= 0` | `INVALID_NON_NEGATIVE_COUNT` |
+| `midterm_score` | 小数 | 否 | `0 <= value <= 100`；未公布时留空 | `INVALID_SCORE_RANGE` |
+| `midterm_rank_percentile` | 小数 | 否 | `0 <= value <= 1`；未公布时留空 | `INVALID_RATE_RANGE` |
+| `platform_active_days` | 整数 | 否 | `0 <= value <= cutoff_week * 7` | `INVALID_ACTIVE_DAYS` |
+| `platform_study_minutes` | 小数 | 否 | `value >= 0` | `INVALID_STUDY_MINUTES` |
+| `discussion_posts` | 整数 | 否 | `value >= 0` | `INVALID_NON_NEGATIVE_COUNT` |
+| `prior_course_average` | 小数 | 否 | `0 <= value <= 100`；无历史课程时留空 | `INVALID_SCORE_RANGE` |
+| `prior_failed_courses` | 整数 | 否 | `value >= 0`；无历史课程时留空 | `INVALID_NON_NEGATIVE_COUNT` |
+
+约束：
+
+- 每名学生每个课程班只导入一条截至指定周次的聚合记录。
+- 未知、重复或缺失表头属于阻断错误。
+- 出现 `final_total_score`、`exam_score`、`makeup_score`、姓名、性别、民族或家庭收入等禁止字段时返回 `FORBIDDEN_FEATURE_FIELD`。
+
+#### 6.5.2 历史结果和期末回验固定模板
+
+`HISTORICAL_OUTCOME` 和 `FOLLOW_UP` 使用相同列，但导入类型和用途不同：
+
+| 字段 | 类型 | 必填 | 规则 |
+|---|---|---|---|
+| `student_no` | 字符串 | 是 | 必须存在 |
+| `course_offering_id` | 字符串 | 是 | 必须存在 |
+| `final_total_score` | 小数 | 是 | `0 <= value <= 100` |
+| `published_at` | ISO 8601 时间 | 是 | 不得早于课程结束时间 |
+
+约束：
+
+- `student_no + course_offering_id` 在单一批次中唯一。
+- `HISTORICAL_OUTCOME` 只能连接历史课程班。
+- `FOLLOW_UP` 只能连接已经有成功预测的当前课程班。
+- 回验结果按 `student_no + course_offering_id` 匹配预测记录。
+- 新回验批次不得修改旧批次或既有 `PredictionRecord`。
+
+### 6.6 缺失值、完整度和泄漏防线
+
+- 身份与时间字段缺失属于阻断错误。
+- 16 个模型特征字段均可为空白，但空白不得自动解释为 `0`。
+- 完整度按“非空模型特征数 / 16”计算并保存到 `FeatureRecord`。
+- 完整度低于 `0.80` 时标记 `INSUFFICIENT_DATA`，不输出可信概率。
+- 完整度不低于 `0.80` 时，缺失值使用训练阶段拟合并随模型版本保存的 `SimpleImputer` 处理。
+- 任何缺失值处理、标准化和编码步骤只允许来自当前模型版本保存的预处理流程。
+- 期末成绩、补考成绩、最终等级、姓名、学号明文和敏感人口属性不得进入特征快照。
 
 ## 7. 机器学习需求
 
@@ -289,11 +374,15 @@ V1 的验收目标为：在固定模拟测试集上，准确率不低于 0.80、
 ### 8.1 数据导入
 
 - 支持 UTF-8 编码 CSV，单文件上限 10 MB。
-- 系统提供固定模板下载，导入前校验表头、类型、范围、枚举和唯一键。
+- 系统提供 `PROCESS`、`HISTORICAL_OUTCOME` 和 `FOLLOW_UP` 固定模板下载，导入前校验表头、类型、范围、枚举和唯一键。
+- 表头必须完全匹配；未知、重复或缺失表头属于阻断错误。
+- 同批次 `student_no + course_offering_id` 必须唯一。
+- 同一导入类型下，同一文件哈希重复导入必须阻断并提示已有批次。
 - 校验失败时展示总错误数、前 100 条行级错误和完整错误文件下载。
+- 行级错误必须包含文件、行号、字段名、原因和稳定错误码。
 - 存在阻断错误时不得生成特征快照或发起预测。
-- 同一哈希文件重复导入时必须阻止，并提示已有批次。
 - 导入成功后可看到记录数、有效记录数、异常数、操作者和时间。
+- 原始批次只读；修正数据必须创建新批次。
 
 ### 8.2 特征快照
 
