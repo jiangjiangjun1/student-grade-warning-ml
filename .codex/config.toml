@@ -1,0 +1,5 @@
+# Project safety defaults. Personal model, provider, and authentication settings
+# remain in the global Codex configuration.
+sandbox_mode = "workspace-write"
+approval_policy = "on-request"
+project_doc_max_bytes = 32768
