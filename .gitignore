@@ -1,0 +1,33 @@
+# Local requirements and diagram sources
+/student-grade-warning-prd.md
+/student-grade-warning-function.drawio
+/student-grade-warning-function.drawio.png
+/student-grade-warning-function.drawio.svg
+
+# Local planning documents
+/docs/superpowers/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.env
+*.sqlite3
+db.sqlite3
+
+# Generated data and model artifacts
+/artifacts/
+/media/
+/staticfiles/
+*.joblib
+
+# Test and tool caches
+.coverage
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# macOS
+.DS_Store
