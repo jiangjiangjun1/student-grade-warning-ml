@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>批次详情 | 学生成绩预警系统</title>
+</head>
+<body>
+  <main>
+    <p><a href="{% url 'import-batch-list' %}">返回导入历史</a></p>
+    <h1>{{ batch.original_filename }}</h1>
+    <dl>
+      <dt>导入类型</dt>
+      <dd>{{ batch.get_import_type_display }}</dd>
+      <dt>状态</dt>
+      <dd>{{ batch.get_status_display }}</dd>
+      <dt>总行数 / 有效行数 / 错误行数</dt>
+      <dd>{{ batch.total_rows }} / {{ batch.valid_rows }} / {{ batch.invalid_rows }}</dd>
+      <dt>文件 SHA-256</dt>
+      <dd>{{ batch.file_sha256 }}</dd>
+      <dt>操作者</dt>
+      <dd>{{ batch.uploaded_by.get_username }}</dd>
+      <dt>上传时间</dt>
+      <dd>{{ batch.created_at }}</dd>
+    </dl>
+
+    {% if errors %}
+      <h2>错误明细</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>行号</th>
+            <th>字段</th>
+            <th>错误码</th>
+            <th>说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for error in errors %}
+            <tr>
+              <td>{{ error.row_number }}</td>
+              <td>{{ error.field_name|default:"—" }}</td>
+              <td>{{ error.error_code }}</td>
+              <td>{{ error.message }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>无校验错误。</p>
+    {% endif %}
+  </main>
+</body>
+</html>

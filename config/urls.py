@@ -16,7 +16,7 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.contrib.auth.views import LoginView
-from django.urls import path
+from django.urls import include, path
 
 from accounts.views import dashboard
 
@@ -27,5 +27,6 @@ urlpatterns = [
         LoginView.as_view(template_name="registration/login.html"),
         name="login",
     ),
+    path("imports/", include("data_imports.urls")),
     path("admin/", admin.site.urls),
 ]
