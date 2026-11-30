@@ -214,6 +214,9 @@ class EvaluationWorkflowTests(TestCase):
         self.assertEqual(metrics["f1"], 0.5)
         self.assertEqual(metrics["brier_score"], 0.2125)
         self.assertEqual(result.evaluation.matched_count, 4)
+        audit = apps.get_model("audit_logs", "AuditEvent").objects.get()
+        self.assertEqual(audit.action, "FOLLOWUP")
+        self.assertEqual(audit.object_id, str(result.evaluation.pk))
 
     def test_evaluation_is_idempotent(self):
         first = self.evaluate()

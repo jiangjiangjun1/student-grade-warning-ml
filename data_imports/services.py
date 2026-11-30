@@ -12,6 +12,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from academics.models import CourseOffering, Enrollment
+from audit_logs.models import AuditEvent
+from audit_logs.services import record_audit
 
 from .models import (
     DatasetBatch,
@@ -104,7 +106,9 @@ def import_dataset(uploaded_file, import_type, user):
         file_sha256=file_hash,
     ).first()
     if existing is not None:
-        return ImportResult(existing, created=False)
+        result = ImportResult(existing, created=False)
+        _audit_import(user, result, AuditEvent.Result.DUPLICATE)
+        return result
 
     filename = Path(uploaded_file.name).name
     batch = DatasetBatch(
@@ -119,28 +123,48 @@ def import_dataset(uploaded_file, import_type, user):
     try:
         batch.save()
     except IntegrityError:
-        return ImportResult(
+        result = ImportResult(
             DatasetBatch.objects.get(
                 import_type=import_type,
                 file_sha256=file_hash,
             ),
             created=False,
         )
+        _audit_import(user, result, AuditEvent.Result.DUPLICATE)
+        return result
 
     errors = []
     if not filename.lower().endswith(".csv"):
         _add_error(errors, batch, 1, "", "INVALID_FILE_TYPE", "文件必须是 CSV")
-        return _finish_failed(batch, errors, total_rows=0, valid_rows=0)
+        return _finish_failed_with_audit(
+            batch,
+            user,
+            errors,
+            total_rows=0,
+            valid_rows=0,
+        )
 
     if len(raw) > MAX_FILE_SIZE:
         _add_error(errors, batch, 1, "", "FILE_TOO_LARGE", "文件不能超过 10 MB")
-        return _finish_failed(batch, errors, total_rows=0, valid_rows=0)
+        return _finish_failed_with_audit(
+            batch,
+            user,
+            errors,
+            total_rows=0,
+            valid_rows=0,
+        )
 
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         _add_error(errors, batch, 1, "", "INVALID_ENCODING", "文件必须使用 UTF-8 编码")
-        return _finish_failed(batch, errors, total_rows=0, valid_rows=0)
+        return _finish_failed_with_audit(
+            batch,
+            user,
+            errors,
+            total_rows=0,
+            valid_rows=0,
+        )
 
     expected_headers = (
         PROCESS_HEADERS
@@ -161,7 +185,13 @@ def import_dataset(uploaded_file, import_type, user):
                 "FORBIDDEN_FEATURE_FIELD",
                 "过程数据不得包含期末成绩或敏感字段",
             )
-        return _finish_failed(batch, errors, total_rows=0, valid_rows=0)
+        return _finish_failed_with_audit(
+            batch,
+            user,
+            errors,
+            total_rows=0,
+            valid_rows=0,
+        )
 
     if headers != expected_headers:
         _add_error(
@@ -172,7 +202,13 @@ def import_dataset(uploaded_file, import_type, user):
             "INVALID_HEADERS",
             "CSV 表头与固定模板不一致",
         )
-        return _finish_failed(batch, errors, total_rows=0, valid_rows=0)
+        return _finish_failed_with_audit(
+            batch,
+            user,
+            errors,
+            total_rows=0,
+            valid_rows=0,
+        )
 
     parsed_records = []
     seen_keys = set()
@@ -242,8 +278,9 @@ def import_dataset(uploaded_file, import_type, user):
             valid_rows += 1
 
     if errors:
-        return _finish_failed(
+        return _finish_failed_with_audit(
             batch,
+            user,
             errors,
             total_rows=total_rows,
             valid_rows=valid_rows,
@@ -261,7 +298,9 @@ def import_dataset(uploaded_file, import_type, user):
         batch.valid_rows = valid_rows
         batch.invalid_rows = 0
         batch.save(update_fields=["status", "total_rows", "valid_rows", "invalid_rows", "updated_at"])
-    return ImportResult(batch, created=True)
+    result = ImportResult(batch, created=True)
+    _audit_import(user, result, AuditEvent.Result.SUCCESS)
+    return result
 
 
 def _resolve_enrollment(row, user, errors, batch, row_number):
@@ -591,3 +630,41 @@ def _finish_failed(batch, errors, total_rows, valid_rows):
     )
     DatasetError.objects.bulk_create(errors)
     return ImportResult(batch, created=True)
+
+
+def _finish_failed_with_audit(
+    batch,
+    actor,
+    errors,
+    *,
+    total_rows,
+    valid_rows,
+):
+    result = _finish_failed(
+        batch,
+        errors,
+        total_rows=total_rows,
+        valid_rows=valid_rows,
+    )
+    _audit_import(actor, result, AuditEvent.Result.FAILED)
+    return result
+
+
+def _audit_import(actor, result, audit_result):
+    batch = result.batch
+    record_audit(
+        actor=actor,
+        action=AuditEvent.Action.IMPORT,
+        result=audit_result,
+        object_type="DatasetBatch",
+        object_id=batch.pk,
+        details={
+            "import_type": batch.import_type,
+            "filename": batch.original_filename,
+            "status": batch.status,
+            "total_rows": batch.total_rows,
+            "valid_rows": batch.valid_rows,
+            "invalid_rows": batch.invalid_rows,
+            "error_summary": batch.error_summary,
+        },
+    )

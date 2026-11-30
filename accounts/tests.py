@@ -20,6 +20,12 @@ class UserProfileTests(TestCase):
 
 
 class LoginPageTests(TestCase):
+    def test_health_endpoint_is_public(self):
+        response = self.client.get(reverse("health"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok"})
+
     def test_login_page_renders_username_and_password_fields(self):
         response = self.client.get(reverse("login"))
 

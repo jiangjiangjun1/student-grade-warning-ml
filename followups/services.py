@@ -13,6 +13,8 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
+from audit_logs.models import AuditEvent
+from audit_logs.services import record_audit
 from data_imports.models import DatasetBatch, FollowUpResult
 from interventions.models import InterventionCase, InterventionUpdate
 from warning_center.models import PredictionRun
@@ -48,6 +50,17 @@ def evaluate_predictions(prediction_run_id, followup_batch_id, actor):
             pk=existing.pk
         ).exists():
             raise FollowupAccessDenied("无权访问该回验结果")
+        record_audit(
+            actor=actor,
+            action=AuditEvent.Action.FOLLOWUP,
+            result=AuditEvent.Result.DUPLICATE,
+            object_type="EvaluationResult",
+            object_id=existing.pk,
+            details={
+                "prediction_run_id": prediction_run_id,
+                "followup_batch_id": followup_batch_id,
+            },
+        )
         return EvaluationOutcome(existing, created=False)
 
     run = PredictionRun.objects.visible_to(actor).filter(
@@ -143,6 +156,18 @@ def evaluate_predictions(prediction_run_id, followup_batch_id, actor):
                         to_status=InterventionCase.Status.FOLLOWED_UP,
                         measure_summary="期末回验结果已匹配",
                     )
+            record_audit(
+                actor=actor,
+                action=AuditEvent.Action.FOLLOWUP,
+                object_type="EvaluationResult",
+                object_id=evaluation.pk,
+                details={
+                    "prediction_run_id": run.pk,
+                    "followup_batch_id": followup_batch.pk,
+                    "matched_count": len(matched),
+                    "metrics": metrics,
+                },
+            )
         return EvaluationOutcome(evaluation, created=True)
     except IntegrityError:
         return EvaluationOutcome(

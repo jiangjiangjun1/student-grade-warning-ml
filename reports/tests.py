@@ -162,6 +162,10 @@ class ReportScopeTests(TestCase):
         self.assertIn("student_no", body)
         self.assertIn("S0001", body)
         self.assertNotIn("S0002", body)
+        audit = apps.get_model("audit_logs", "AuditEvent").objects.get()
+        self.assertEqual(audit.action, "EXPORT")
+        self.assertEqual(audit.actor, self.teacher_a)
+        self.assertEqual(audit.details["row_count"], 1)
 
     def test_admin_export_contains_full_scope(self):
         self.client.force_login(self.admin)
@@ -184,3 +188,12 @@ class ReportScopeTests(TestCase):
 
         self.assertEqual(response.context["warning_count"], 0)
         self.assertNotIn("S0001", export.content.decode("utf-8"))
+
+    def test_export_neutralizes_spreadsheet_formulas(self):
+        Student = apps.get_model("academics", "Student")
+        Student.objects.filter(student_no="S0001").update(student_no="=1+1")
+        self.client.force_login(self.teacher_a)
+
+        response = self.client.get(reverse("report-warning-export"))
+
+        self.assertIn("'=1+1", response.content.decode("utf-8"))

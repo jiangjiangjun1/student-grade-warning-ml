@@ -159,6 +159,9 @@ class InterventionWorkflowTests(TestCase):
         self.assertEqual(result.case.owner, self.teacher_a)
         self.assertEqual(result.case.updates.count(), 1)
         self.assertEqual(result.case.updates.get().action, "CREATED")
+        audit = apps.get_model("audit_logs", "AuditEvent").objects.get()
+        self.assertEqual(audit.action, "INTERVENTION")
+        self.assertEqual(audit.details["action"], "CREATED")
 
     def test_valid_transitions_append_history(self):
         from interventions.services import record_intervention

@@ -139,6 +139,11 @@ class PredictionWorkflowTests(TestCase):
         self.assertEqual(len(record.top_factors), 3)
         self.assertEqual(record.model_version_id, self.model.pk)
         self.assertEqual(record.threshold_version_id, self.threshold.pk)
+        audit = apps.get_model("audit_logs", "AuditEvent").objects.get(
+            action="PREDICTION"
+        )
+        self.assertEqual(audit.action, "PREDICTION")
+        self.assertEqual(audit.object_id, str(result.run.pk))
         record.probability = Decimal("0.99")
         with self.assertRaises(ValueError):
             record.save()

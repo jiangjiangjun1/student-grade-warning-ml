@@ -5,6 +5,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from academics.models import CourseOffering
+from audit_logs.models import AuditEvent
+from audit_logs.services import record_audit
 from features.models import FeatureSnapshot
 from models.models import ModelVersion
 from models.training import predict_with_factors
@@ -61,6 +63,14 @@ def run_batch_prediction(
             pk=existing.pk
         ).exists():
             raise PredictionAccessDenied("无权访问该预测批次")
+        record_audit(
+            actor=actor,
+            action=AuditEvent.Action.PREDICTION,
+            result=AuditEvent.Result.DUPLICATE,
+            object_type="PredictionRun",
+            object_id=existing.pk,
+            details={"request_key": request_key},
+        )
         return PredictionResult(existing, created=False)
 
     snapshot = FeatureSnapshot.objects.select_related(
@@ -160,6 +170,19 @@ def run_batch_prediction(
             run.status = PredictionRun.Status.SUCCEEDED
             run.finished_at = timezone.now()
             run.save(update_fields=["status", "finished_at"])
+            record_audit(
+                actor=actor,
+                action=AuditEvent.Action.PREDICTION,
+                object_type="PredictionRun",
+                object_id=run.pk,
+                details={
+                    "request_key": request_key,
+                    "snapshot_id": snapshot.pk,
+                    "model_version_id": model.pk,
+                    "threshold_version_id": threshold.pk,
+                    "record_count": len(predictions),
+                },
+            )
         return PredictionResult(run, created=True)
     except Exception as exc:
         run.status = PredictionRun.Status.FAILED
@@ -170,6 +193,17 @@ def run_batch_prediction(
         }
         run.save(
             update_fields=["status", "finished_at", "error_summary"]
+        )
+        record_audit(
+            actor=actor,
+            action=AuditEvent.Action.PREDICTION,
+            result=AuditEvent.Result.FAILED,
+            object_type="PredictionRun",
+            object_id=run.pk,
+            details={
+                "request_key": request_key,
+                "error_summary": run.error_summary,
+            },
         )
         if isinstance(exc, PredictionError):
             raise

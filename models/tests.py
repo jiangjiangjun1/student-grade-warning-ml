@@ -109,6 +109,7 @@ class ModelTrainingTests(MachineLearningTestCase):
         )
 
     def test_training_compares_three_models_and_persists_artifacts(self):
+        from models.services import activate_model
         from models.training import explain_model_prediction, train_and_compare_models
 
         result = train_and_compare_models(
@@ -135,6 +136,10 @@ class ModelTrainingTests(MachineLearningTestCase):
             factors = explain_model_prediction(version, sample)
             self.assertEqual(len(factors), 3)
             self.assertTrue(all("feature" in factor for factor in factors))
+        activate_model(result.selected, self.actor)
+        audit = apps.get_model("audit_logs", "AuditEvent").objects.get()
+        self.assertEqual(audit.action, "MODEL_ACTIVATED")
+        self.assertEqual(audit.object_id, str(result.selected.pk))
 
     def test_split_uses_latest_term_and_disjoint_student_groups(self):
         from models.training import load_training_dataset, split_training_dataset
