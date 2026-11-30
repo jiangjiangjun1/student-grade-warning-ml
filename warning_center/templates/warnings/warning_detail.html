@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>预警详情 | 学生成绩预警系统</title>
+</head>
+<body>
+  <main>
+    <p><a href="{% url 'warning-list' %}">返回预警名单</a></p>
+    <h1>预警 #{{ warning.pk }}</h1>
+    <dl>
+      <dt>学生</dt>
+      <dd>{{ warning.enrollment.student.student_no }} {{ warning.enrollment.student.display_name }}</dd>
+      <dt>课程班</dt>
+      <dd>{{ warning.run.snapshot.course_offering }}</dd>
+      <dt>风险概率</dt>
+      <dd>{{ warning.probability|default:"数据不足" }}</dd>
+      <dt>风险等级</dt>
+      <dd>{{ warning.get_risk_level_display }}</dd>
+      <dt>特征完整度</dt>
+      <dd>{{ warning.feature_record.completeness }}</dd>
+      <dt>模型版本</dt>
+      <dd>#{{ warning.model_version.pk }} {{ warning.model_version.get_algorithm_display }}</dd>
+      <dt>阈值版本</dt>
+      <dd>{{ warning.threshold_version.version }}</dd>
+    </dl>
+    <h2>关联风险因素</h2>
+    {% if warning.top_factors %}
+      <ol>
+        {% for factor in warning.top_factors %}
+          <li>
+            {{ factor.feature }}：
+            {{ factor.direction }}
+            （{{ factor.contribution }}）
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p>无可用风险因素。</p>
+    {% endif %}
+    <p>模型结果为辅助信号，需教师人工复核。</p>
+  </main>
+</body>
+</html>
