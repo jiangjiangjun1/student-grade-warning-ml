@@ -6,6 +6,9 @@
 
 # Local planning documents
 /docs/superpowers/
+/.planning/
+/task_plan.md
+/design-qa.md
 
 # Python
 __pycache__/

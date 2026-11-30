@@ -171,3 +171,16 @@ class ReportScopeTests(TestCase):
 
         self.assertIn("S0001", body)
         self.assertIn("S0002", body)
+
+    def test_report_excludes_non_warning_predictions(self):
+        PredictionRecord = apps.get_model("warnings", "PredictionRecord")
+        PredictionRecord.objects.filter(
+            enrollment__course_offering__teacher=self.teacher_a
+        ).update(risk_level="NONE")
+        self.client.force_login(self.teacher_a)
+
+        response = self.client.get(reverse("report-dashboard"))
+        export = self.client.get(reverse("report-warning-export"))
+
+        self.assertEqual(response.context["warning_count"], 0)
+        self.assertNotIn("S0001", export.content.decode("utf-8"))

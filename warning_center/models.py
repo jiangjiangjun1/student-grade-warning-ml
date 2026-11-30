@@ -117,9 +117,9 @@ class PredictionRecordQuerySet(models.QuerySet):
 
 class PredictionRecord(models.Model):
     class RiskLevel(models.TextChoices):
-        RED = "RED", "红色"
-        YELLOW = "YELLOW", "黄色"
-        BLUE = "BLUE", "蓝色"
+        RED = "RED", "高风险"
+        YELLOW = "YELLOW", "中风险"
+        BLUE = "BLUE", "轻度关注"
         NONE = "NONE", "无预警"
         INSUFFICIENT = "INSUFFICIENT", "数据不足"
 

@@ -210,13 +210,40 @@ class PredictionWorkflowTests(TestCase):
         ).run
         self.client.force_login(self.teacher_a)
 
-        response = self.client.get(reverse("warning-list"))
-
-        own_record = own.records.first()
-        other_record = other.records.first()
+        own_record = own.records.exclude(risk_level="NONE").first()
+        other_record = other.records.exclude(risk_level="NONE").first()
+        self.assertIsNotNone(own_record)
+        self.assertIsNotNone(other_record)
+        response = self.client.get(
+            reverse("warning-list"),
+            {"q": own_record.enrollment.student.student_no},
+        )
         self.assertContains(response, f"#{own_record.pk}")
         self.assertNotContains(response, f"#{other_record.pk}")
         denied = self.client.get(
             reverse("warning-detail", args=[other_record.pk])
         )
         self.assertEqual(denied.status_code, 404)
+
+    def test_warning_list_paginates_visible_scope(self):
+        self.run_prediction(
+            snapshot=self.snapshot_a,
+            actor=self.teacher_a,
+            request_key="teacher-page-request",
+        )
+        self.client.force_login(self.teacher_a)
+
+        response = self.client.get(reverse("warning-list"))
+
+        page_obj = response.context["page_obj"]
+        visible_count = (
+            apps.get_model("warnings", "PredictionRecord")
+            .objects.visible_to(self.teacher_a)
+            .exclude(risk_level="NONE")
+            .count()
+        )
+        self.assertEqual(page_obj.paginator.count, visible_count)
+        self.assertLessEqual(len(page_obj.object_list), 20)
+        if page_obj.paginator.num_pages > 1:
+            second_page = self.client.get(reverse("warning-list"), {"page": 2})
+            self.assertEqual(second_page.context["page_obj"].number, 2)

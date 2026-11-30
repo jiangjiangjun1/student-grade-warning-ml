@@ -1,61 +1,74 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>预警名单 | 学生成绩预警系统</title>
-</head>
-<body>
-  <main>
-    <p><a href="{% url 'teacher-dashboard' %}">返回工作台</a></p>
-    <h1>预警名单</h1>
-    <form method="get">
-      <label>
-        风险等级
-        <select name="risk">
-          <option value="">全部</option>
-          <option value="RED">红色</option>
-          <option value="YELLOW">黄色</option>
-          <option value="BLUE">蓝色</option>
-          <option value="INSUFFICIENT">数据不足</option>
-          <option value="NONE">无预警</option>
-        </select>
-      </label>
-      <button type="submit">筛选</button>
-    </form>
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}预警名单 | 学业预警中心{% endblock %}
+{% block page_title %}预警名单{% endblock %}
+{% block page_subtitle %}聚焦高风险学生，快速完成确认与干预安排。{% endblock %}
+{% block page_kicker %}<div class="page-kicker">2026-2027 学年 · 第一学期</div>{% endblock %}
 
-    {% if warnings %}
-      <table>
-        <thead>
+{% block content %}
+<section class="panel" style="padding:16px 18px">
+  <div class="tab-row">
+    <a class="tab-pill {% if not request.GET.risk %}active{% endif %}" href="{% url 'warning-list' %}">全部 {{ warning_total }}</a>
+    <a class="tab-pill {% if request.GET.risk == 'RED' %}active{% endif %}" href="?risk=RED">高风险 {{ risk_counts.RED|default:0 }}</a>
+    <a class="tab-pill {% if request.GET.risk == 'YELLOW' %}active{% endif %}" href="?risk=YELLOW">中风险 {{ risk_counts.YELLOW|default:0 }}</a>
+    <a class="tab-pill {% if request.GET.risk == 'BLUE' %}active{% endif %}" href="?risk=BLUE">轻度关注 {{ risk_counts.BLUE|default:0 }}</a>
+    <a class="tab-pill {% if request.GET.risk == 'INSUFFICIENT' %}active{% endif %}" href="?risk=INSUFFICIENT">数据不足 {{ risk_counts.INSUFFICIENT|default:0 }}</a>
+  </div>
+</section>
+
+<form class="filter-bar" method="get">
+  {% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
+  <div class="filter-field"><label for="warning-term">学期</label><select class="form-select" id="warning-term" name="term"><option value="">全部学期</option>{% for term in terms %}<option value="{{ term.pk }}" {% if request.GET.term == term.pk|stringformat:"s" %}selected{% endif %}>{{ term.code }}</option>{% endfor %}</select></div>
+  <div class="filter-field"><label for="warning-offering">课程班</label><select class="form-select" id="warning-offering" name="offering"><option value="">全部课程班</option>{% for offering in offerings %}<option value="{{ offering.pk }}" {% if request.GET.offering == offering.pk|stringformat:"s" %}selected{% endif %}>{{ offering }}</option>{% endfor %}</select></div>
+  <div class="filter-field"><label for="warning-risk">风险等级</label><select class="form-select" id="warning-risk" name="risk"><option value="">全部</option><option value="RED" {% if request.GET.risk == 'RED' %}selected{% endif %}>高风险</option><option value="YELLOW" {% if request.GET.risk == 'YELLOW' %}selected{% endif %}>中风险</option><option value="BLUE" {% if request.GET.risk == 'BLUE' %}selected{% endif %}>轻度关注</option><option value="INSUFFICIENT" {% if request.GET.risk == 'INSUFFICIENT' %}selected{% endif %}>数据不足</option><option value="NONE" {% if request.GET.risk == 'NONE' %}selected{% endif %}>无预警</option></select></div>
+  <div class="filter-field"><label for="warning-status">处理状态</label><select class="form-select" id="warning-status" name="status"><option value="">全部</option><option value="UNHANDLED" {% if request.GET.status == 'UNHANDLED' %}selected{% endif %}>未确认</option><option value="PENDING" {% if request.GET.status == 'PENDING' %}selected{% endif %}>待处理</option><option value="IN_PROGRESS" {% if request.GET.status == 'IN_PROGRESS' %}selected{% endif %}>进行中</option><option value="COMPLETED" {% if request.GET.status == 'COMPLETED' %}selected{% endif %}>已完成</option><option value="FOLLOWED_UP" {% if request.GET.status == 'FOLLOWED_UP' %}selected{% endif %}>已回验</option></select></div>
+  <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-funnel"></i> 筛选</button>
+  <a class="btn btn-secondary btn-sm" href="{% url 'report-warning-export' %}"><i class="bi bi-download"></i> 导出名单</a>
+  <a class="btn btn-secondary btn-sm" href="{% url 'prediction-run-list' %}"><i class="bi bi-activity"></i> 预测批次</a>
+</form>
+
+<section class="panel">
+  <div class="panel-header"><div><h2 class="panel-title">学生预警清单</h2><p class="panel-sub">共 {{ page_obj.paginator.count }} 条可见记录 · 按风险概率排序</p></div></div>
+  <div class="table-shell">
+    <table class="data-table">
+      <thead><tr><th>学生信息</th><th>课程班</th><th>风险等级</th><th>预测概率</th><th>数据完整度</th><th>处理状态</th><th>操作</th></tr></thead>
+      <tbody>
+        {% for warning in warnings %}
           <tr>
-            <th>预警</th>
-            <th>学生</th>
-            <th>课程班</th>
-            <th>概率</th>
-            <th>等级</th>
-            <th>完整度</th>
+            <td><div class="student-cell"><div class="student-avatar">{{ warning.enrollment.student.display_name|first_char }}</div><div><div class="student-name">{{ warning.enrollment.student.display_name }}</div><div class="student-id">#{{ warning.pk }} · {{ warning.enrollment.student.student_no }}</div></div></div></td>
+            <td>{{ warning.run.snapshot.course_offering.course.name }} · {{ warning.run.snapshot.course_offering.class_code }}</td>
+            <td><span class="status-badge {{ warning.risk_level|risk_class }}">{{ warning.get_risk_level_display }}</span></td>
+            <td><strong>{{ warning.probability|percent }}</strong></td>
+            <td>{{ warning.feature_record.completeness|percent }}</td>
+            <td>{% if warning.intervention %}<span class="status-badge {{ warning.intervention.status|status_class }}">{{ warning.intervention.get_status_display }}</span>{% else %}<span class="status-badge status-pending">待确认</span>{% endif %}</td>
+            <td><a class="btn btn-ghost btn-sm" href="{% url 'warning-detail' warning.pk %}">查看详情 <i class="bi bi-arrow-right"></i></a></td>
           </tr>
-        </thead>
-        <tbody>
-          {% for warning in warnings %}
-            <tr>
-              <td>
-                <a href="{% url 'warning-detail' warning.pk %}">
-                  #{{ warning.pk }}
-                </a>
-              </td>
-              <td>{{ warning.enrollment.student.student_no }}</td>
-              <td>{{ warning.run.snapshot.course_offering }}</td>
-              <td>{{ warning.probability|default:"—" }}</td>
-              <td>{{ warning.get_risk_level_display }}</td>
-              <td>{{ warning.feature_record.completeness }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <p>暂无预警数据。</p>
-    {% endif %}
-  </main>
-</body>
-</html>
+        {% empty %}
+          <tr><td class="table-empty" colspan="7">当前筛选范围内没有预警记录。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page_obj.paginator.num_pages > 1 %}
+    <nav class="pagination" aria-label="预警名单分页">
+      {% if page_obj.has_previous %}
+        <a class="page-link" href="{% if filter_query %}?{{ filter_query }}&page={{ page_obj.previous_page_number }}{% else %}?page={{ page_obj.previous_page_number }}{% endif %}" aria-label="上一页"><i class="bi bi-chevron-left"></i> 上一页</a>
+      {% else %}
+        <span class="page-link disabled" aria-disabled="true"><i class="bi bi-chevron-left"></i> 上一页</span>
+      {% endif %}
+      {% for page_number in page_obj.paginator.page_range %}
+        {% if page_number == page_obj.number %}
+          <span class="page-link current" aria-current="page">{{ page_number }}</span>
+        {% else %}
+          <a class="page-link" href="{% if filter_query %}?{{ filter_query }}&page={{ page_number }}{% else %}?page={{ page_number }}{% endif %}">{{ page_number }}</a>
+        {% endif %}
+      {% endfor %}
+      {% if page_obj.has_next %}
+        <a class="page-link" href="{% if filter_query %}?{{ filter_query }}&page={{ page_obj.next_page_number }}{% else %}?page={{ page_obj.next_page_number }}{% endif %}" aria-label="下一页">下一页 <i class="bi bi-chevron-right"></i></a>
+      {% else %}
+        <span class="page-link disabled" aria-disabled="true">下一页 <i class="bi bi-chevron-right"></i></span>
+      {% endif %}
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,68 +1,47 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>干预详情 | 学生成绩预警系统</title>
-</head>
-<body>
-  <main>
-    <p><a href="{% url 'intervention-list' %}">返回干预跟踪</a></p>
-    <h1>干预案例 #{{ case.pk }}</h1>
-    <dl>
-      <dt>学生</dt>
-      <dd>{{ case.prediction.enrollment.student.student_no }}</dd>
-      <dt>课程班</dt>
-      <dd>{{ case.prediction.run.snapshot.course_offering }}</dd>
-      <dt>预警等级</dt>
-      <dd>{{ case.prediction.get_risk_level_display }}</dd>
-      <dt>当前状态</dt>
-      <dd>{{ case.get_status_display }}</dd>
-      <dt>负责人</dt>
-      <dd>{{ case.owner.get_username }}</dd>
-      <dt>措施摘要</dt>
-      <dd>{{ case.measure_summary|default:"—" }}</dd>
-    </dl>
-
-    {% if messages %}
-      <ul>
-        {% for message in messages %}<li>{{ message }}</li>{% endfor %}
-      </ul>
-    {% endif %}
-
-    <form method="post">
-      {% csrf_token %}
-      <p>
-        <label>
-          目标状态
-          <select name="target_status">
-            <option value="IN_PROGRESS">开始干预</option>
-            <option value="COMPLETED">完成干预</option>
-            <option value="CANCELLED">取消干预</option>
-          </select>
-        </label>
-      </p>
-      <p><label>措施摘要 <textarea name="measure_summary"></textarea></label></p>
-      <p><label>进度说明 <textarea name="progress"></textarea></label></p>
-      <p><label>计划复查日期 <input type="date" name="planned_review_date"></label></p>
-      <p><label>取消或变更原因 <textarea name="reason"></textarea></label></p>
-      <button type="submit">保存干预记录</button>
-    </form>
-
-    <h2>历史记录</h2>
-    <ol>
-      {% for update in updates %}
-        <li>
-          {{ update.created_at }} · {{ update.actor.get_username }} ·
-          {{ update.get_action_display }}
-          {% if update.from_status %}{{ update.from_status }} → {% endif %}
-          {{ update.to_status }}
-          {% if update.measure_summary %}：{{ update.measure_summary }}{% endif %}
-          {% if update.progress %}（{{ update.progress }}）{% endif %}
-          {% if update.reason %}；原因：{{ update.reason }}{% endif %}
-        </li>
-      {% endfor %}
-    </ol>
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}干预详情 | 学业预警中心{% endblock %}
+{% block page_title %}干预案例 #{{ case.pk }}{% endblock %}
+{% block page_subtitle %}记录措施与执行进度，所有变化追加保存。{% endblock %}
+{% block content %}
+<section class="detail-grid">
+  <div class="detail-main">
+    <article class="panel">
+      <div class="detail-grid">
+        <div>
+          <div class="student-cell"><div class="profile-avatar">{{ case.prediction.enrollment.student.display_name|first_char }}</div><div><h2 class="panel-title" style="font-size:22px">{{ case.prediction.enrollment.student.display_name }}</h2><p class="panel-sub">{{ case.prediction.enrollment.student.student_no }}</p></div></div>
+          <div class="definition-list" style="margin-top:22px">
+            <div><dt>课程班</dt><dd>{{ case.prediction.run.snapshot.course_offering }}</dd></div>
+            <div><dt>预警等级</dt><dd><span class="status-badge {{ case.prediction.risk_level|risk_class }}">{{ case.prediction.get_risk_level_display }}</span></dd></div>
+            <div><dt>当前状态</dt><dd><span class="status-badge {{ case.status|status_class }}">{{ case.get_status_display }}</span></dd></div>
+            <div><dt>负责人</dt><dd>{{ case.owner.get_username }}</dd></div>
+            <div><dt>措施摘要</dt><dd>{{ case.measure_summary|default:"—" }}</dd></div>
+          </div>
+        </div>
+        <div>
+          <div class="panel-sub" style="margin-bottom:14px">更新干预</div>
+          <form method="post" class="form-stack">
+            {% csrf_token %}
+            <div class="form-row"><label for="intervention-target-status">目标状态</label><select class="form-select" id="intervention-target-status" name="target_status"><option value="IN_PROGRESS">开始干预</option><option value="COMPLETED">完成干预</option><option value="CANCELLED">取消干预</option></select></div>
+            <div class="form-row"><label for="intervention-summary">措施摘要</label><textarea class="form-textarea" id="intervention-summary" name="measure_summary"></textarea></div>
+            <div class="form-row"><label for="intervention-progress">进度说明</label><textarea class="form-textarea" id="intervention-progress" name="progress"></textarea></div>
+            <div class="form-row"><label for="intervention-review-date">计划复查日期</label><input class="form-input" id="intervention-review-date" type="date" name="planned_review_date"></div>
+            <div class="form-row"><label for="intervention-reason">取消或变更原因</label><textarea class="form-textarea" id="intervention-reason" name="reason"></textarea></div>
+            <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle"></i> 保存干预记录</button>
+          </form>
+        </div>
+      </div>
+    </article>
+  </div>
+  <aside class="detail-side">
+    <article class="panel">
+      <div class="panel-header"><div><h2 class="panel-title">历史记录</h2><p class="panel-sub">{{ updates|length }} 条增量记录</p></div></div>
+      <ol class="timeline">
+        {% for update in updates %}
+          <li class="timeline-item"><span class="timeline-time">{{ update.created_at|time:"H:i" }}</span><span class="timeline-dot" style="--dot:{% if update.to_status == 'CANCELLED' %}var(--red){% elif update.to_status == 'IN_PROGRESS' %}var(--amber){% else %}var(--primary){% endif %}"></span><div><div class="timeline-title">{{ update.get_action_display }} · {{ update.to_status }}</div><div class="timeline-copy">{{ update.actor.get_username }}{% if update.measure_summary %}：{{ update.measure_summary }}{% endif %}{% if update.reason %}；原因：{{ update.reason }}{% endif %}</div></div></li>
+        {% empty %}<li class="help-text">暂无更新记录。</li>{% endfor %}
+      </ol>
+    </article>
+  </aside>
+</section>
+{% endblock %}

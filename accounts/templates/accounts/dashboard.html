@@ -1,20 +1,121 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>教师工作台 | 学生成绩预警系统</title>
-</head>
-<body>
-  <main>
-    <h1>教师工作台</h1>
-    <p>当前用户：{{ request.user.get_username }}</p>
-    <p><a href="{% url 'import-upload' %}">导入过程性数据</a></p>
-    <p><a href="{% url 'feature-snapshot-list' %}">查看特征快照</a></p>
-    <p><a href="{% url 'warning-list' %}">查看预警名单</a></p>
-    <p><a href="{% url 'intervention-list' %}">查看干预跟踪</a></p>
-    <p><a href="{% url 'report-dashboard' %}">查看统计报表</a></p>
-    <p>课程、预警和数据导入功能将在后续阶段接入。</p>
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}{% if admin_view %}全校风险总览{% else %}教师工作台{% endif %} | 学业预警中心{% endblock %}
+{% block page_title %}{% if admin_view %}全校风险总览{% else %}早上好，{{ user_display_name }}{% endif %}{% endblock %}
+{% block page_subtitle %}{% if admin_view %}全量监控课程风险、模型表现与干预闭环完成情况。{% else %}这是今天最需要关注的学生与课程动态。{% endif %}{% endblock %}
+{% block page_kicker %}<div class="page-kicker">2026-2027 学年 · 第一学期</div>{% endblock %}
+
+{% block content %}
+<section class="hero-banner">
+  <h2 class="hero-title">第 8 周末 · 风险快照已更新</h2>
+  <p class="hero-copy">
+    已完成 {{ student_count }} 名学生课程记录的模型预测，{{ risk_total }} 条记录进入预警范围。
+  </p>
+  <div class="hero-meta">
+    <span class="status-badge status-primary"><i class="bi bi-cpu"></i> {% if active_model %}{{ active_model.get_algorithm_display }} v{{ active_model.pk }}{% else %}尚未启用模型{% endif %}</span>
+    <span class="status-badge status-success"><i class="bi bi-layers"></i> 特征快照可追溯</span>
+  </div>
+  <span class="hero-time">模型结果为辅助信号，需人工复核</span>
+</section>
+
+<section class="metric-grid">
+  {% if admin_view %}
+    <article class="metric-card" style="--accent: var(--primary)"><div class="metric-icon"><i class="bi bi-people"></i></div><div class="metric-label">覆盖学生课程</div><div class="metric-value">{{ student_count }}</div><span class="metric-trend">当前学期</span></article>
+    <article class="metric-card" style="--accent: var(--amber)"><div class="metric-icon"><i class="bi bi-exclamation-triangle"></i></div><div class="metric-label">预警记录</div><div class="metric-value">{{ risk_total }}</div><span class="metric-trend">{{ red_count }} 高风险</span></article>
+    <article class="metric-card" style="--accent: var(--green)"><div class="metric-icon"><i class="bi bi-check2-circle"></i></div><div class="metric-label">闭环完成率</div><div class="metric-value">{{ closure_rate|percent }}</div><span class="metric-trend">人工复核</span></article>
+    <article class="metric-card" style="--accent: var(--cyan)"><div class="metric-icon"><i class="bi bi-bullseye"></i></div><div class="metric-label">模型召回率</div><div class="metric-value">{{ active_model_recall|ratio }}</div><span class="metric-trend">固定测试集</span></article>
+  {% else %}
+    <article class="metric-card" style="--accent: var(--red)"><div class="metric-icon"><i class="bi bi-exclamation-triangle"></i></div><div class="metric-label">高风险学生</div><div class="metric-value">{{ red_count }}</div><span class="metric-trend">优先核查</span></article>
+    <article class="metric-card" style="--accent: var(--amber)"><div class="metric-icon"><i class="bi bi-bell"></i></div><div class="metric-label">待确认预警</div><div class="metric-value">{{ pending_count }}</div><span class="metric-trend">需要跟进</span></article>
+    <article class="metric-card" style="--accent: var(--primary)"><div class="metric-icon"><i class="bi bi-people"></i></div><div class="metric-label">进行中干预</div><div class="metric-value">{{ in_progress_count }}</div><span class="metric-trend">持续跟踪</span></article>
+    <article class="metric-card" style="--accent: var(--green)"><div class="metric-icon"><i class="bi bi-check2-circle"></i></div><div class="metric-label">已回验干预</div><div class="metric-value">{{ followed_up_count }}</div><span class="metric-trend">闭环完成</span></article>
+  {% endif %}
+</section>
+
+<section class="section-grid">
+  <article class="panel">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title">风险分布</h2>
+        <p class="panel-sub">{% if admin_view %}按全校有效预测记录统计{% else %}基于当前可见预警记录统计{% endif %}</p>
+      </div>
+    </div>
+    {% if admin_view %}
+      <div class="bar-list">
+        <div class="bar-row"><span>高风险</span><div class="bar-track"><div class="bar-fill" style="width:{{ risk_percentages.RED|ratio:1 }}%;--bar:var(--red)"></div></div><b>{{ risk_counts.RED|default:0 }} 人</b></div>
+        <div class="bar-row"><span>中风险</span><div class="bar-track"><div class="bar-fill" style="width:{{ risk_percentages.YELLOW|ratio:1 }}%;--bar:var(--amber)"></div></div><b>{{ risk_counts.YELLOW|default:0 }} 人</b></div>
+        <div class="bar-row"><span>轻度关注</span><div class="bar-track"><div class="bar-fill" style="width:{{ risk_percentages.BLUE|ratio:1 }}%;--bar:var(--blue)"></div></div><b>{{ risk_counts.BLUE|default:0 }} 人</b></div>
+        <div class="bar-row"><span>数据不足</span><div class="bar-track"><div class="bar-fill" style="width:{{ risk_percentages.INSUFFICIENT|ratio:1 }}%;--bar:#94a3b8"></div></div><b>{{ risk_counts.INSUFFICIENT|default:0 }} 人</b></div>
+      </div>
+    {% else %}
+      <div class="risk-summary">
+        <div class="risk-donut {% if not risk_total %}is-empty{% endif %}" style="--red-end:{{ risk_percentages.RED|ratio:1 }}%;--yellow-end:{{ risk_yellow_end|ratio:1 }}%">
+          <div class="risk-donut-copy">
+            <div class="risk-donut-value">{{ risk_total }}</div>
+            <div class="risk-donut-label">预警记录</div>
+          </div>
+        </div>
+        <div class="risk-legend">
+          <div class="risk-legend-row"><span class="status-badge risk-red">高风险</span><b>{{ risk_counts.RED|default:0 }}</b></div>
+          <div class="risk-legend-row"><span class="status-badge risk-yellow">中风险</span><b>{{ risk_counts.YELLOW|default:0 }}</b></div>
+          <div class="risk-legend-row"><span class="status-badge risk-blue">轻度关注</span><b>{{ risk_counts.BLUE|default:0 }}</b></div>
+          <div class="risk-legend-row"><span class="status-badge risk-insufficient">数据不足</span><b>{{ risk_counts.INSUFFICIENT|default:0 }}</b></div>
+        </div>
+      </div>
+    {% endif %}
+  </article>
+
+  <article class="panel">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title">{% if admin_view %}模型与批次提醒{% else %}今日待办{% endif %}</h2>
+        <p class="panel-sub">{% if admin_view %}关注模型指标与数据质量{% else %}从高优先级预警开始处理{% endif %}</p>
+      </div>
+      <a class="btn btn-ghost btn-sm" href="{% url 'warning-list' %}">查看全部 <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <ul class="timeline">
+      <li class="timeline-item">
+        <span class="timeline-time">09:30</span><span class="timeline-dot" style="--dot: var(--red)"></span>
+        <div><div class="timeline-title">复核高风险预警</div><div class="timeline-copy">优先处理红色等级及数据完整度较低的学生。</div></div>
+      </li>
+      <li class="timeline-item">
+        <span class="timeline-time">13:00</span><span class="timeline-dot" style="--dot: var(--amber)"></span>
+        <div><div class="timeline-title">更新干预计划</div><div class="timeline-copy">补充措施摘要、复查日期与执行进度。</div></div>
+      </li>
+      <li class="timeline-item">
+        <span class="timeline-time">16:30</span><span class="timeline-dot" style="--dot: var(--primary)"></span>
+        <div><div class="timeline-title">{% if admin_view %}核对模型表现{% else %}提交本周预警报告{% endif %}</div><div class="timeline-copy">{% if admin_view %}检查 Recall、FPR 与活动模型版本。{% else %}导出当前范围的风险与闭环统计。{% endif %}</div></div>
+      </li>
+    </ul>
+  </article>
+</section>
+
+<section class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">{% if admin_view %}优先关注课程{% else %}优先处理{% endif %}</h2>
+      <p class="panel-sub">{% if admin_view %}按当前课程班与风险情况排序{% else %}按风险等级和预测概率排序{% endif %}</p>
+    </div>
+  </div>
+  {% if recent_warnings %}
+    <div class="table-shell">
+      <table class="data-table">
+        <thead><tr><th>学生</th><th>课程班</th><th>风险</th><th>概率</th><th>操作</th></tr></thead>
+        <tbody>
+          {% for warning in recent_warnings %}
+            <tr>
+              <td><div class="student-cell"><div class="student-avatar">{{ warning.enrollment.student.display_name|first_char }}</div><div><div class="student-name">{{ warning.enrollment.student.display_name }}</div><div class="student-id">{{ warning.enrollment.student.student_no }}</div></div></div></td>
+              <td>{{ warning.run.snapshot.course_offering.course.name }} · {{ warning.run.snapshot.course_offering.class_code }}</td>
+              <td><span class="status-badge {{ warning.risk_level|risk_class }}">{{ warning.get_risk_level_display }}</span></td>
+              <td><strong>{{ warning.probability|percent }}</strong></td>
+              <td><a class="btn btn-ghost btn-sm" href="{% url 'warning-detail' warning.pk %}">查看详情</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state"><i class="bi bi-inbox"></i><div>当前没有预警数据。</div></div>
+  {% endif %}
+</section>
+{% endblock %}

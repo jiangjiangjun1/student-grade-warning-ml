@@ -2,6 +2,8 @@ from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 
 class UserProfileTests(TestCase):
@@ -24,6 +26,7 @@ class LoginPageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'name="username"')
         self.assertContains(response, 'type="password"')
+        self.assertContains(response, "auth-experience")
 
     def test_dashboard_requires_authentication(self):
         response = self.client.get(reverse("teacher-dashboard"))
@@ -41,3 +44,88 @@ class LoginPageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "教师工作台")
+        self.assertContains(response, "app-shell")
+
+
+class PageFoundationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.teacher = User.objects.create_user(
+            username="teacher-page",
+            password="test-password",
+        )
+        apps.get_model("accounts", "UserProfile").objects.create(
+            user=cls.teacher,
+            role="TEACHER",
+        )
+        cls.admin = User.objects.create_user(
+            username="admin-page",
+            password="test-password",
+        )
+        apps.get_model("accounts", "UserProfile").objects.create(
+            user=cls.admin,
+            role="ADMIN",
+        )
+        term = apps.get_model("academics", "Term").objects.create(
+            code="2026-fall",
+            start_date=date(2026, 9, 1),
+            end_date=date(2026, 12, 20),
+            total_weeks=16,
+        )
+        course = apps.get_model("academics", "Course").objects.create(
+            code="CS101",
+            name="程序设计基础",
+            credits=4,
+            course_type="专业必修",
+        )
+        tz = ZoneInfo("Asia/Shanghai")
+        apps.get_model("academics", "CourseOffering").objects.create(
+            term=term,
+            course=course,
+            class_code="A",
+            teacher=cls.teacher,
+            cutoff_week=8,
+            start_at=datetime(2026, 9, 1, 8, 0, tzinfo=tz),
+            end_at=datetime(2026, 12, 20, 18, 0, tzinfo=tz),
+            cutoff_at=datetime(2026, 10, 26, 23, 59, tzinfo=tz),
+        )
+
+    def test_teacher_course_page_uses_scope(self):
+        self.client.force_login(self.teacher)
+
+        response = self.client.get(reverse("my-courses"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "CS101")
+
+    def test_management_page_requires_admin(self):
+        self.client.force_login(self.teacher)
+        self.assertEqual(
+            self.client.get(reverse("admin-management")).status_code,
+            403,
+        )
+        self.client.force_login(self.admin)
+        self.assertEqual(
+            self.client.get(reverse("admin-management")).status_code,
+            200,
+        )
+
+    def test_model_center_requires_admin(self):
+        self.client.force_login(self.teacher)
+        self.assertEqual(
+            self.client.get(reverse("model-center")).status_code,
+            403,
+        )
+        self.client.force_login(self.admin)
+        self.assertEqual(
+            self.client.get(reverse("model-center")).status_code,
+            200,
+        )
+
+    def test_prediction_run_page_is_available_to_teacher(self):
+        self.client.force_login(self.teacher)
+
+        response = self.client.get(reverse("prediction-run-list"))
+
+        self.assertEqual(response.status_code, 200)

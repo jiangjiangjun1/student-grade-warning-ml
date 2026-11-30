@@ -1,66 +1,46 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>统计报表 | 学生成绩预警系统</title>
-</head>
-<body>
-  <main>
-    <p><a href="{% url 'teacher-dashboard' %}">返回工作台</a></p>
-    <h1>统计报表</h1>
-    <p>当前范围预警记录数：{{ warning_count }}</p>
-
-    <h2>风险分布</h2>
-    <ul>
-      {% for level, count in risk_distribution.items %}
-        <li>{{ level }}：{{ count }}</li>
-      {% empty %}
-        <li>暂无预警记录。</li>
-      {% endfor %}
-    </ul>
-
-    <h2>干预状态</h2>
-    <ul>
-      {% for status, count in intervention_status_counts.items %}
-        <li>{{ status }}：{{ count }}</li>
-      {% empty %}
-        <li>暂无干预记录。</li>
-      {% endfor %}
-    </ul>
-
-    <h2>最近回验</h2>
-    <p>回验结果数：{{ evaluation_count }}</p>
-    {% if latest_evaluations %}
-      <table>
-        <thead>
-          <tr>
-            <th>预测批次</th>
-            <th>回验批次</th>
-            <th>匹配数</th>
-            <th>召回率</th>
-            <th>误报率</th>
-            <th>生成时间</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for evaluation in latest_evaluations %}
-            <tr>
-              <td>#{{ evaluation.prediction_run.pk }}</td>
-              <td>{{ evaluation.followup_batch.original_filename }}</td>
-              <td>{{ evaluation.matched_count }}</td>
-              <td>{{ evaluation.metrics.recall }}</td>
-              <td>{{ evaluation.metrics.false_positive_rate }}</td>
-              <td>{{ evaluation.created_at }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <p>暂无回验结果。</p>
-    {% endif %}
-
-    <p><a href="{% url 'report-warning-export' %}">导出当前范围预警 CSV</a></p>
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}统计报表 | 学业预警中心{% endblock %}
+{% block page_title %}{% if current_role == "ADMIN" %}全量报表{% else %}我的报表{% endif %}{% endblock %}
+{% block page_subtitle %}查看当前数据范围内的风险分布、模型回验和干预完成情况。{% endblock %}
+{% block content %}
+<section class="metric-grid">
+  <article class="metric-card" style="--accent:var(--primary)"><div class="metric-icon"><i class="bi bi-exclamation-triangle"></i></div><div class="metric-label">预警记录</div><div class="metric-value">{{ warning_count }}</div></article>
+  <article class="metric-card" style="--accent:var(--red)"><div class="metric-icon"><i class="bi bi-fire"></i></div><div class="metric-label">高风险</div><div class="metric-value">{{ risk_distribution.RED|default:0 }}</div></article>
+  <article class="metric-card" style="--accent:var(--cyan)"><div class="metric-icon"><i class="bi bi-activity"></i></div><div class="metric-label">回验结果</div><div class="metric-value">{{ evaluation_count }}</div></article>
+  <article class="metric-card" style="--accent:var(--green)"><div class="metric-icon"><i class="bi bi-check2-circle"></i></div><div class="metric-label">已完成干预</div><div class="metric-value">{{ intervention_status_counts.COMPLETED|default:0 }}</div></article>
+</section>
+<section class="section-grid">
+  <article class="panel">
+    <div class="panel-header"><div><h2 class="panel-title">风险等级分布</h2><p class="panel-sub">当前用户可见范围</p></div></div>
+    <div class="bar-list">
+      <div class="bar-row"><span>高风险</span><div class="bar-track"><div class="bar-fill" style="width:{{ risk_percentages.RED|ratio:1 }}%;--bar:var(--red)"></div></div><b>{{ risk_distribution.RED|default:0 }}</b></div>
+      <div class="bar-row"><span>中风险</span><div class="bar-track"><div class="bar-fill" style="width:{{ risk_percentages.YELLOW|ratio:1 }}%;--bar:var(--amber)"></div></div><b>{{ risk_distribution.YELLOW|default:0 }}</b></div>
+      <div class="bar-row"><span>轻度关注</span><div class="bar-track"><div class="bar-fill" style="width:{{ risk_percentages.BLUE|ratio:1 }}%;--bar:var(--blue)"></div></div><b>{{ risk_distribution.BLUE|default:0 }}</b></div>
+      <div class="bar-row"><span>数据不足</span><div class="bar-track"><div class="bar-fill" style="width:{{ risk_percentages.INSUFFICIENT|ratio:1 }}%;--bar:#94a3b8"></div></div><b>{{ risk_distribution.INSUFFICIENT|default:0 }}</b></div>
+    </div>
+  </article>
+  <article class="panel">
+    <div class="panel-header"><div><h2 class="panel-title">干预状态</h2><p class="panel-sub">仅作观察统计，不宣称因果关系</p></div></div>
+    <div class="metric-strip" style="grid-template-columns:repeat(2,1fr)">
+      <div class="metric-mini"><span>待处理</span><b>{{ intervention_status_counts.PENDING|default:0 }}</b></div>
+      <div class="metric-mini"><span>进行中</span><b>{{ intervention_status_counts.IN_PROGRESS|default:0 }}</b></div>
+      <div class="metric-mini"><span>已完成</span><b>{{ intervention_status_counts.COMPLETED|default:0 }}</b></div>
+      <div class="metric-mini"><span>已回验</span><b>{{ intervention_status_counts.FOLLOWED_UP|default:0 }}</b></div>
+    </div>
+  </article>
+</section>
+<section class="panel">
+  <div class="panel-header"><div><h2 class="panel-title">最近回验</h2><p class="panel-sub">固定测试口径与真实期末结果匹配</p></div><a class="btn btn-secondary btn-sm" href="{% url 'report-warning-export' %}"><i class="bi bi-download"></i> 导出当前范围 CSV</a></div>
+  <div class="table-shell">
+    <table class="data-table">
+      <thead><tr><th>预测批次</th><th>回验批次</th><th>匹配数</th><th>召回率</th><th>误报率</th><th>AUC</th><th>生成时间</th></tr></thead>
+      <tbody>
+        {% for evaluation in latest_evaluations %}
+          <tr><td><strong>#{{ evaluation.prediction_run.pk }}</strong><div class="student-id">{{ evaluation.prediction_run.snapshot.course_offering }}</div></td><td>{{ evaluation.followup_batch.original_filename }}</td><td>{{ evaluation.matched_count }}</td><td>{{ evaluation.metrics.recall|ratio }}</td><td>{{ evaluation.metrics.false_positive_rate|ratio }}</td><td>{{ evaluation.metrics.auc|ratio }}</td><td>{{ evaluation.created_at }}</td></tr>
+        {% empty %}<tr><td class="table-empty" colspan="7">暂无回验结果。</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

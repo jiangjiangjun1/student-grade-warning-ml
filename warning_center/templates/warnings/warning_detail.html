@@ -1,49 +1,80 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>预警详情 | 学生成绩预警系统</title>
-</head>
-<body>
-  <main>
-    <p><a href="{% url 'warning-list' %}">返回预警名单</a></p>
-    <h1>预警 #{{ warning.pk }}</h1>
-    <dl>
-      <dt>学生</dt>
-      <dd>{{ warning.enrollment.student.student_no }} {{ warning.enrollment.student.display_name }}</dd>
-      <dt>课程班</dt>
-      <dd>{{ warning.run.snapshot.course_offering }}</dd>
-      <dt>风险概率</dt>
-      <dd>{{ warning.probability|default:"数据不足" }}</dd>
-      <dt>风险等级</dt>
-      <dd>{{ warning.get_risk_level_display }}</dd>
-      <dt>特征完整度</dt>
-      <dd>{{ warning.feature_record.completeness }}</dd>
-      <dt>模型版本</dt>
-      <dd>#{{ warning.model_version.pk }} {{ warning.model_version.get_algorithm_display }}</dd>
-      <dt>阈值版本</dt>
-      <dd>{{ warning.threshold_version.version }}</dd>
-    </dl>
-    <h2>关联风险因素</h2>
-    {% if warning.top_factors %}
-      <ol>
-        {% for factor in warning.top_factors %}
-          <li>
-            {{ factor.feature }}：
-            {{ factor.direction }}
-            （{{ factor.contribution }}）
-          </li>
-        {% endfor %}
-      </ol>
-    {% else %}
-      <p>无可用风险因素。</p>
-    {% endif %}
-    <p>模型结果为辅助信号，需教师人工复核。</p>
-    <form method="post" action="{% url 'intervention-acknowledge' warning.pk %}">
-      {% csrf_token %}
-      <button type="submit">确认预警并创建干预</button>
-    </form>
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}预警详情 | 学业预警中心{% endblock %}
+{% block page_title %}预警详情{% endblock %}
+{% block page_subtitle %}复核风险因素，记录干预计划与执行进度。{% endblock %}
+{% block page_kicker %}<div class="page-kicker">2026-2027 学年 · 第一学期</div>{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <div class="detail-grid">
+    <div class="detail-main">
+      <div style="display:flex;align-items:flex-start;gap:18px">
+        <div class="profile-avatar">{{ warning.enrollment.student.display_name|first_char }}</div>
+        <div>
+          <h2 class="panel-title" style="font-size:23px">{{ warning.enrollment.student.display_name }}</h2>
+          <p class="panel-sub">{{ warning.enrollment.student.student_no }}</p>
+          <div style="margin-top:12px"><span class="status-badge {{ warning.risk_level|risk_class }}">{{ warning.get_risk_level_display }}</span></div>
+        </div>
+      </div>
+      <div class="definition-list">
+        <div><dt>课程班</dt><dd>{{ warning.run.snapshot.course_offering.course.name }} · {{ warning.run.snapshot.course_offering.class_code }}</dd></div>
+        <div><dt>预测时点</dt><dd>第 {{ warning.run.snapshot.course_offering.cutoff_week }} 周末</dd></div>
+        <div><dt>模型 / 阈值</dt><dd>#{{ warning.model_version.pk }} {{ warning.model_version.get_algorithm_display }} / {{ warning.threshold_version.version }}</dd></div>
+        <div><dt>特征完整度</dt><dd>{{ warning.feature_record.completeness|percent }}</dd></div>
+      </div>
+    </div>
+    <div style="text-align:center;display:flex;flex-direction:column;justify-content:center">
+      <div class="probability-label" style="color:var(--muted);font-size:10px">不及格概率</div>
+      <div style="color:{{ warning.probability|yesno:'#e5484d,#64748b' }};font-size:46px;font-weight:800;line-height:1.1">{{ warning.probability|percent }}</div>
+      <form method="post" action="{% url 'intervention-acknowledge' warning.pk %}" style="margin-top:18px">
+        {% csrf_token %}
+        <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle"></i> 确认并开始干预</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="section-grid">
+  <article class="panel">
+    <div class="panel-header"><div><h2 class="panel-title">主要风险因素</h2><p class="panel-sub">Tree SHAP / 标准化贡献</p></div></div>
+    <div class="bar-list">
+      {% for factor in top_factors %}
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+            <strong style="font-size:11px">{{ factor.feature|feature_label }}</strong>
+            <span class="status-badge {% if factor.direction == 'increase' %}risk-red{% else %}risk-blue{% endif %}">{{ factor.direction|direction_label }}</span>
+          </div>
+          <div class="factor-track"><div class="factor-fill" style="width:{{ factor.bar_width|ratio:1 }}%;--factor:{% if factor.direction == 'increase' %}var(--red){% else %}var(--blue){% endif %}"></div></div>
+        </div>
+      {% empty %}
+        <div class="empty-state"><i class="bi bi-bar-chart"></i>无可用风险因素。</div>
+      {% endfor %}
+    </div>
+  </article>
+  <article class="panel">
+    <div class="panel-header"><div><h2 class="panel-title">过程数据摘要</h2><p class="panel-sub">只展示截止时点前可用数据</p></div></div>
+    <div class="metric-strip" style="grid-template-columns:repeat(2,1fr)">
+      {% for factor in feature_summary %}
+        <div class="metric-mini"><span>{{ factor.feature|feature_label }}</span><b style="font-size:18px">{{ factor.value|ratio }}</b></div>
+      {% endfor %}
+    </div>
+    <p class="help-text" style="margin-top:18px">模型结果为辅助信号，需教师人工复核。风险因素描述的是数据关联，不构成因果结论。</p>
+  </article>
+</section>
+
+<section class="section-grid">
+  <article class="panel">
+    <div class="panel-header"><div><h2 class="panel-title">干预记录</h2><p class="panel-sub">每次修改均保留增量记录</p></div><a class="btn btn-primary btn-sm" href="{% url 'intervention-list' %}">查看干预</a></div>
+    <div class="empty-state" style="padding:28px"><i class="bi bi-clipboard2-check"></i><div>确认预警后可记录措施、进度和复查日期。</div></div>
+  </article>
+  <article class="panel">
+    <div class="panel-header"><div><h2 class="panel-title">下一步建议</h2><p class="panel-sub">辅助决策信号，需人工复核</p></div></div>
+    <ul class="timeline">
+      <li class="timeline-item"><span class="timeline-time">01</span><span class="timeline-dot" style="--dot:var(--red)"></span><div><div class="timeline-title">优先核查高风险因素</div><div class="timeline-copy">结合作业、测验和出勤数据确认学习困难原因。</div></div></li>
+      <li class="timeline-item"><span class="timeline-time">02</span><span class="timeline-dot" style="--dot:var(--amber)"></span><div><div class="timeline-title">安排课后答疑或辅导</div><div class="timeline-copy">制定可执行的干预计划并设定复查日期。</div></div></li>
+      <li class="timeline-item"><span class="timeline-time">03</span><span class="timeline-dot" style="--dot:var(--blue)"></span><div><div class="timeline-title">期末成绩公布后回验</div><div class="timeline-copy">用真实结果评估预警命中与干预观察效果。</div></div></li>
+    </ul>
+  </article>
+</section>
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}模型中心 | 学业预警中心{% endblock %}
+{% block page_title %}模型中心{% endblock %}
+{% block page_subtitle %}训练、评估并启用可追溯的风险预测模型。{% endblock %}
+{% block content %}
+{% if active_model %}
+  <section class="model-hero">
+    <div>
+      <div class="model-name">{{ active_model.get_algorithm_display }} v{{ active_model.pk }}</div>
+      <div style="margin-top:10px"><span class="status-badge status-success">ACTIVE</span></div>
+      <div class="model-meta">训练数据：{{ active_model.training_rows }} 条训练、{{ active_model.validation_rows }} 条验证、{{ active_model.test_rows }} 条最终测试</div>
+    </div>
+    <div class="model-metrics">
+      {% with metrics=active_model.metrics.test|default:active_model.metrics.validation %}
+        <div class="model-metric"><span>Accuracy</span><b>{{ metrics.accuracy|ratio }}</b></div>
+        <div class="model-metric"><span>Recall</span><b>{{ metrics.recall|ratio }}</b></div>
+        <div class="model-metric"><span>FPR</span><b>{{ metrics.false_positive_rate|ratio }}</b></div>
+        <div class="model-metric"><span>AUC</span><b>{{ metrics.auc|ratio }}</b></div>
+      {% endwith %}
+    </div>
+  </section>
+{% endif %}
+
+<section class="section-grid">
+  <article class="panel">
+    <div class="panel-header"><div><h2 class="panel-title">模型比较</h2><p class="panel-sub">最终测试集只用于报告</p></div></div>
+    <div class="table-shell">
+      <table class="data-table">
+        <thead><tr><th>模型</th><th>Recall</th><th>FPR</th><th>AUC</th><th>Brier</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+          {% for model in models %}
+            {% with metrics=model.metrics.test|default:model.metrics.validation %}
+              <tr>
+                <td><strong>{{ model.get_algorithm_display }}</strong><div class="student-id">#{{ model.pk }} · {{ model.created_at|date:"Y-m-d H:i" }}</div></td>
+                <td>{{ metrics.recall|ratio }}</td>
+                <td>{{ metrics.false_positive_rate|ratio }}</td>
+                <td>{{ metrics.auc|ratio }}</td>
+                <td>{{ metrics.brier_score|ratio }}</td>
+                <td><span class="status-badge {{ model.state|status_class }}">{{ model.get_state_display }}</span></td>
+                <td>
+                  {% if model.state == "EVALUATED" %}
+                    <form method="post" data-confirm="启用后将切换当前预测模型，确认继续吗？">{% csrf_token %}<input type="hidden" name="model_id" value="{{ model.pk }}"><button class="btn btn-primary btn-sm" type="submit">启用</button></form>
+                  {% elif model.state == "ACTIVE" %}
+                    <span class="help-text">当前使用</span>
+                  {% else %}
+                    <span class="help-text">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endwith %}
+          {% empty %}<tr><td class="table-empty" colspan="7">暂无模型版本。</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+  <article class="panel">
+    <div class="panel-header"><div><h2 class="panel-title">可复现信息</h2><p class="panel-sub">模型产物与数据口径可追溯</p></div></div>
+    {% if active_model %}
+      <div class="definition-list">
+        <div><dt>数据指纹</dt><dd>{{ active_model.data_fingerprint }}</dd></div>
+        <div><dt>切分指纹</dt><dd>{{ active_model.split_fingerprint }}</dd></div>
+        <div><dt>Schema</dt><dd>{{ active_model.feature_schema_version }}</dd></div>
+        <div><dt>随机种子</dt><dd>{{ active_model.hyperparameters.random_state|default:"—" }}</dd></div>
+        <div><dt>类别平衡</dt><dd>及格 {{ active_model.class_balance.pass }} / 不及格 {{ active_model.class_balance.fail }}</dd></div>
+      </div>
+    {% else %}
+      <div class="empty-state"><i class="bi bi-cpu"></i>尚未启用模型。</div>
+    {% endif %}
+  </article>
+</section>
+{% endblock %}

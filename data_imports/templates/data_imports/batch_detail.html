@@ -1,54 +1,37 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>批次详情 | 学生成绩预警系统</title>
-</head>
-<body>
-  <main>
-    <p><a href="{% url 'import-batch-list' %}">返回导入历史</a></p>
-    <h1>{{ batch.original_filename }}</h1>
-    <dl>
-      <dt>导入类型</dt>
-      <dd>{{ batch.get_import_type_display }}</dd>
-      <dt>状态</dt>
-      <dd>{{ batch.get_status_display }}</dd>
-      <dt>总行数 / 有效行数 / 错误行数</dt>
-      <dd>{{ batch.total_rows }} / {{ batch.valid_rows }} / {{ batch.invalid_rows }}</dd>
-      <dt>文件 SHA-256</dt>
-      <dd>{{ batch.file_sha256 }}</dd>
-      <dt>操作者</dt>
-      <dd>{{ batch.uploaded_by.get_username }}</dd>
-      <dt>上传时间</dt>
-      <dd>{{ batch.created_at }}</dd>
-    </dl>
-
-    {% if errors %}
-      <h2>错误明细</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>行号</th>
-            <th>字段</th>
-            <th>错误码</th>
-            <th>说明</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for error in errors %}
-            <tr>
-              <td>{{ error.row_number }}</td>
-              <td>{{ error.field_name|default:"—" }}</td>
-              <td>{{ error.error_code }}</td>
-              <td>{{ error.message }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <p>无校验错误。</p>
-    {% endif %}
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}批次详情 | 学业预警中心{% endblock %}
+{% block page_title %}批次详情{% endblock %}
+{% block page_subtitle %}核对文件状态、有效行数与行级错误。{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-header">
+    <div><h2 class="panel-title">{{ batch.original_filename }}</h2><p class="panel-sub">{{ batch.get_import_type_display }} · {{ batch.created_at }}</p></div>
+    <span class="status-badge {{ batch.status|status_class }}">{{ batch.get_status_display }}</span>
+  </div>
+  <div class="metric-grid" style="grid-template-columns:repeat(3,1fr)">
+    <article class="metric-card" style="--accent:var(--primary)"><div class="metric-label">总记录数</div><div class="metric-value">{{ batch.total_rows }}</div></article>
+    <article class="metric-card" style="--accent:var(--green)"><div class="metric-label">有效记录</div><div class="metric-value">{{ batch.valid_rows }}</div></article>
+    <article class="metric-card" style="--accent:var(--red)"><div class="metric-label">异常记录</div><div class="metric-value">{{ batch.invalid_rows }}</div></article>
+  </div>
+  <div class="definition-list" style="margin-top:24px">
+    <div><dt>文件 SHA-256</dt><dd>{{ batch.file_sha256 }}</dd></div>
+    <div><dt>操作者</dt><dd>{{ batch.uploaded_by.get_username }}</dd></div>
+  </div>
+</section>
+<section class="panel">
+  <div class="panel-header"><div><h2 class="panel-title">校验明细</h2><p class="panel-sub">错误可定位到行号、字段和稳定错误码</p></div></div>
+  <div class="table-shell">
+    <table class="data-table">
+      <thead><tr><th>行号</th><th>字段</th><th>错误码</th><th>说明</th></tr></thead>
+      <tbody>
+        {% for error in errors %}
+          <tr><td>{{ error.row_number }}</td><td>{{ error.field_name|default:"—" }}</td><td><span class="status-badge status-failed">{{ error.error_code }}</span></td><td>{{ error.message }}</td></tr>
+        {% empty %}
+          <tr><td class="table-empty" colspan="4">无校验错误。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
