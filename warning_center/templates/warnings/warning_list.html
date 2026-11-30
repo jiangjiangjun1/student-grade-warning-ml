@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>预警名单 | 学生成绩预警系统</title>
+</head>
+<body>
+  <main>
+    <p><a href="{% url 'teacher-dashboard' %}">返回工作台</a></p>
+    <h1>预警名单</h1>
+    <form method="get">
+      <label>
+        风险等级
+        <select name="risk">
+          <option value="">全部</option>
+          <option value="RED">红色</option>
+          <option value="YELLOW">黄色</option>
+          <option value="BLUE">蓝色</option>
+          <option value="INSUFFICIENT">数据不足</option>
+          <option value="NONE">无预警</option>
+        </select>
+      </label>
+      <button type="submit">筛选</button>
+    </form>
+
+    {% if warnings %}
+      <table>
+        <thead>
+          <tr>
+            <th>预警</th>
+            <th>学生</th>
+            <th>课程班</th>
+            <th>概率</th>
+            <th>等级</th>
+            <th>完整度</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for warning in warnings %}
+            <tr>
+              <td>
+                <a href="{% url 'warning-detail' warning.pk %}">
+                  #{{ warning.pk }}
+                </a>
+              </td>
+              <td>{{ warning.enrollment.student.student_no }}</td>
+              <td>{{ warning.run.snapshot.course_offering }}</td>
+              <td>{{ warning.probability|default:"—" }}</td>
+              <td>{{ warning.get_risk_level_display }}</td>
+              <td>{{ warning.feature_record.completeness }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>暂无预警数据。</p>
+    {% endif %}
+  </main>
+</body>
+</html>

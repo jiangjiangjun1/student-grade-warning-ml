@@ -29,5 +29,6 @@ urlpatterns = [
     ),
     path("imports/", include("data_imports.urls")),
     path("features/", include("features.urls")),
+    path("warnings/", include("warning_center.urls")),
     path("admin/", admin.site.urls),
 ]

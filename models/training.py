@@ -230,39 +230,56 @@ def train_and_compare_models(*, actor, seed=42, n_estimators=100):
     )
 
 
-def explain_model_prediction(model_version, features, top_n=3):
+def predict_with_factors(model_version, features, top_n=3):
     artifact = joblib.load(model_version.artifact.path)
     pipeline = artifact["pipeline"]
-    row = pd.DataFrame([{field: features.get(field) for field in FEATURE_FIELDS}])
-    transformed = pipeline.named_steps["preprocess"].transform(row)
+    feature_names = artifact["feature_names"]
+    frame = pd.DataFrame(features)
+    transformed = pipeline.named_steps["preprocess"].transform(frame)
     model = pipeline.named_steps["model"]
+    probabilities = model.predict_proba(transformed)[:, 1]
 
     if model_version.algorithm == ModelVersion.Algorithm.LOGISTIC_REGRESSION:
-        contributions = transformed[0] * model.coef_[0]
+        contributions = np.asarray(transformed) * model.coef_[0]
     else:
         import shap
 
         values = shap.TreeExplainer(model).shap_values(transformed)
         if isinstance(values, list):
-            contributions = values[1][0]
+            contributions = np.asarray(values[1])
         elif getattr(values, "ndim", 0) == 3:
-            contributions = values[0, :, 1]
+            contributions = np.asarray(values)[:, :, 1]
         else:
-            contributions = values[0]
+            contributions = np.asarray(values)
+    if contributions.ndim == 1:
+        contributions = contributions.reshape(1, -1)
 
-    ranked = sorted(
-        zip(FEATURE_FIELDS, contributions),
-        key=lambda item: abs(float(item[1])),
-        reverse=True,
-    )[:top_n]
-    return [
-        {
-            "feature": feature,
-            "contribution": float(contribution),
-            "direction": "increase" if contribution >= 0 else "decrease",
-        }
-        for feature, contribution in ranked
-    ]
+    factor_rows = []
+    for row_contributions in contributions:
+        ranked = sorted(
+            zip(feature_names, row_contributions),
+            key=lambda item: abs(float(item[1])),
+            reverse=True,
+        )[:top_n]
+        factor_rows.append(
+            [
+                {
+                    "feature": feature,
+                    "contribution": float(contribution),
+                    "direction": (
+                        "increase" if contribution >= 0 else "decrease"
+                    ),
+                }
+                for feature, contribution in ranked
+            ]
+        )
+    return [float(value) for value in probabilities], factor_rows
+
+
+def explain_model_prediction(model_version, features, top_n=3):
+    row = {field: features.get(field) for field in FEATURE_FIELDS}
+    _, factors = predict_with_factors(model_version, [row], top_n=top_n)
+    return factors[0]
 
 
 def _build_pipeline(algorithm, *, train, seed, n_estimators):
