@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>干预详情 | 学生成绩预警系统</title>
+</head>
+<body>
+  <main>
+    <p><a href="{% url 'intervention-list' %}">返回干预跟踪</a></p>
+    <h1>干预案例 #{{ case.pk }}</h1>
+    <dl>
+      <dt>学生</dt>
+      <dd>{{ case.prediction.enrollment.student.student_no }}</dd>
+      <dt>课程班</dt>
+      <dd>{{ case.prediction.run.snapshot.course_offering }}</dd>
+      <dt>预警等级</dt>
+      <dd>{{ case.prediction.get_risk_level_display }}</dd>
+      <dt>当前状态</dt>
+      <dd>{{ case.get_status_display }}</dd>
+      <dt>负责人</dt>
+      <dd>{{ case.owner.get_username }}</dd>
+      <dt>措施摘要</dt>
+      <dd>{{ case.measure_summary|default:"—" }}</dd>
+    </dl>
+
+    {% if messages %}
+      <ul>
+        {% for message in messages %}<li>{{ message }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+
+    <form method="post">
+      {% csrf_token %}
+      <p>
+        <label>
+          目标状态
+          <select name="target_status">
+            <option value="IN_PROGRESS">开始干预</option>
+            <option value="COMPLETED">完成干预</option>
+            <option value="CANCELLED">取消干预</option>
+          </select>
+        </label>
+      </p>
+      <p><label>措施摘要 <textarea name="measure_summary"></textarea></label></p>
+      <p><label>进度说明 <textarea name="progress"></textarea></label></p>
+      <p><label>计划复查日期 <input type="date" name="planned_review_date"></label></p>
+      <p><label>取消或变更原因 <textarea name="reason"></textarea></label></p>
+      <button type="submit">保存干预记录</button>
+    </form>
+
+    <h2>历史记录</h2>
+    <ol>
+      {% for update in updates %}
+        <li>
+          {{ update.created_at }} · {{ update.actor.get_username }} ·
+          {{ update.get_action_display }}
+          {% if update.from_status %}{{ update.from_status }} → {% endif %}
+          {{ update.to_status }}
+          {% if update.measure_summary %}：{{ update.measure_summary }}{% endif %}
+          {% if update.progress %}（{{ update.progress }}）{% endif %}
+          {% if update.reason %}；原因：{{ update.reason }}{% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  </main>
+</body>
+</html>
