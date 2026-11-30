@@ -15,8 +15,15 @@ RUN apt-get update \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+RUN groupadd --system app \
+    && useradd --system --gid app --home-dir /app app
+
 COPY . .
-RUN chmod +x /app/docker/entrypoint.sh
+RUN mkdir -p /app/data /app/staticfiles \
+    && chmod +x /app/docker/entrypoint.sh \
+    && chown -R app:app /app
+
+USER app
 
 EXPOSE 8000
 

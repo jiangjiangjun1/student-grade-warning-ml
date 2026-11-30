@@ -298,9 +298,9 @@ def import_dataset(uploaded_file, import_type, user):
         batch.valid_rows = valid_rows
         batch.invalid_rows = 0
         batch.save(update_fields=["status", "total_rows", "valid_rows", "invalid_rows", "updated_at"])
-    result = ImportResult(batch, created=True)
-    _audit_import(user, result, AuditEvent.Result.SUCCESS)
-    return result
+        result = ImportResult(batch, created=True)
+        _audit_import(user, result, AuditEvent.Result.SUCCESS)
+        return result
 
 
 def _resolve_enrollment(row, user, errors, batch, row_number):
@@ -640,14 +640,15 @@ def _finish_failed_with_audit(
     total_rows,
     valid_rows,
 ):
-    result = _finish_failed(
-        batch,
-        errors,
-        total_rows=total_rows,
-        valid_rows=valid_rows,
-    )
-    _audit_import(actor, result, AuditEvent.Result.FAILED)
-    return result
+    with transaction.atomic():
+        result = _finish_failed(
+            batch,
+            errors,
+            total_rows=total_rows,
+            valid_rows=valid_rows,
+        )
+        _audit_import(actor, result, AuditEvent.Result.FAILED)
+        return result
 
 
 def _audit_import(actor, result, audit_result):

@@ -14,6 +14,8 @@ docker compose up --build -d
 GET /health/
 ```
 
+容器使用非 root 用户运行。
+
 首次启动后按需生成演示数据：
 
 ```bash

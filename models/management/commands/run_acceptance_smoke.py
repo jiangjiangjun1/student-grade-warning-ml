@@ -1,3 +1,4 @@
+import hashlib
 import json
 import time
 from collections import Counter
@@ -109,7 +110,9 @@ class Command(BaseCommand):
             uploaded_by=teacher,
             source_file=f"dataset_batches/acceptance-followup-{seed}.csv",
             original_filename=f"acceptance-followup-{seed}.csv",
-            file_sha256=f"{seed}" + "a" * 60,
+            file_sha256=hashlib.sha256(
+                f"acceptance-followup-{seed}".encode("utf-8")
+            ).hexdigest(),
             file_size=first_run.records.count(),
             status=DatasetBatch.Status.VALIDATED,
         )

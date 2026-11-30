@@ -41,16 +41,16 @@ def acknowledge_warning(prediction_id, actor):
     if prediction is None:
         raise InterventionAccessDenied("无权访问该预警")
     owner = prediction.run.snapshot.course_offering.teacher
-    case, created = InterventionCase.objects.get_or_create(
-        prediction=prediction,
-        defaults={
-            "owner": owner,
-            "created_by": actor,
-            "status": InterventionCase.Status.PENDING,
-        },
-    )
-    if created:
-        with transaction.atomic():
+    with transaction.atomic():
+        case, created = InterventionCase.objects.get_or_create(
+            prediction=prediction,
+            defaults={
+                "owner": owner,
+                "created_by": actor,
+                "status": InterventionCase.Status.PENDING,
+            },
+        )
+        if created:
             InterventionUpdate.objects.create(
                 case=case,
                 actor=actor,
