@@ -31,5 +31,6 @@ urlpatterns = [
     path("features/", include("features.urls")),
     path("warnings/", include("warning_center.urls")),
     path("interventions/", include("interventions.urls")),
+    path("reports/", include("reports.urls")),
     path("admin/", admin.site.urls),
 ]

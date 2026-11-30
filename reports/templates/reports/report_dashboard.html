@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>统计报表 | 学生成绩预警系统</title>
+</head>
+<body>
+  <main>
+    <p><a href="{% url 'teacher-dashboard' %}">返回工作台</a></p>
+    <h1>统计报表</h1>
+    <p>当前范围预警记录数：{{ warning_count }}</p>
+
+    <h2>风险分布</h2>
+    <ul>
+      {% for level, count in risk_distribution.items %}
+        <li>{{ level }}：{{ count }}</li>
+      {% empty %}
+        <li>暂无预警记录。</li>
+      {% endfor %}
+    </ul>
+
+    <h2>干预状态</h2>
+    <ul>
+      {% for status, count in intervention_status_counts.items %}
+        <li>{{ status }}：{{ count }}</li>
+      {% empty %}
+        <li>暂无干预记录。</li>
+      {% endfor %}
+    </ul>
+
+    <h2>最近回验</h2>
+    <p>回验结果数：{{ evaluation_count }}</p>
+    {% if latest_evaluations %}
+      <table>
+        <thead>
+          <tr>
+            <th>预测批次</th>
+            <th>回验批次</th>
+            <th>匹配数</th>
+            <th>召回率</th>
+            <th>误报率</th>
+            <th>生成时间</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for evaluation in latest_evaluations %}
+            <tr>
+              <td>#{{ evaluation.prediction_run.pk }}</td>
+              <td>{{ evaluation.followup_batch.original_filename }}</td>
+              <td>{{ evaluation.matched_count }}</td>
+              <td>{{ evaluation.metrics.recall }}</td>
+              <td>{{ evaluation.metrics.false_positive_rate }}</td>
+              <td>{{ evaluation.created_at }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>暂无回验结果。</p>
+    {% endif %}
+
+    <p><a href="{% url 'report-warning-export' %}">导出当前范围预警 CSV</a></p>
+  </main>
+</body>
+</html>
