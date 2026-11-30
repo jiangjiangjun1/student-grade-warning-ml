@@ -20,6 +20,7 @@ from django.urls import include, path
 
 from accounts.views import dashboard, management_dashboard
 from accounts.forms import StyledAuthenticationForm
+from .views import health
 
 urlpatterns = [
     path("", dashboard, name="teacher-dashboard"),
@@ -32,6 +33,7 @@ urlpatterns = [
         name="login",
     ),
     path("logout/", LogoutView.as_view(), name="logout"),
+    path("health/", health, name="health"),
     path("courses/", include("academics.urls")),
     path("management/", management_dashboard, name="admin-management"),
     path("imports/", include("data_imports.urls")),

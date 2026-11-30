@@ -161,6 +161,10 @@ class ProcessImportTests(ImportTestCase):
         self.assertEqual(result.batch.valid_rows, 1)
         self.assertEqual(result.batch.invalid_rows, 0)
         self.assertEqual(result.batch.process_records.count(), 1)
+        audit = apps.get_model("audit_logs", "AuditEvent").objects.get()
+        self.assertEqual(audit.action, "IMPORT")
+        self.assertEqual(audit.result, "SUCCESS")
+        self.assertEqual(audit.actor, teacher)
 
     def test_invalid_score_rejects_batch_with_row_level_error(self):
         from data_imports.services import import_dataset
@@ -217,6 +221,32 @@ class ProcessImportTests(ImportTestCase):
         self.assertTrue(first.created)
         self.assertFalse(second.created)
         self.assertEqual(first.batch.pk, second.batch.pk)
+        self.assertEqual(
+            list(
+                apps.get_model("audit_logs", "AuditEvent")
+                .objects.values_list("result", flat=True)
+            ),
+            ["DUPLICATE", "SUCCESS"],
+        )
+
+    def test_non_csv_file_is_rejected_by_server(self):
+        from data_imports.services import import_dataset
+
+        teacher = self.make_user("teacher-a", "TEACHER")
+        self.make_enrollment(teacher, "S0001")
+        upload = SimpleUploadedFile(
+            "process.txt",
+            b"student_no,course_offering_id\nS0001,1\n",
+            content_type="text/plain",
+        )
+
+        result = import_dataset(upload, "PROCESS", teacher)
+
+        self.assertEqual(result.batch.status, "VALIDATION_FAILED")
+        self.assertEqual(
+            result.batch.errors.get().error_code,
+            "INVALID_FILE_TYPE",
+        )
 
     def test_forbidden_final_score_field_rejects_file(self):
         from data_imports.services import import_dataset
@@ -345,6 +375,22 @@ class ImportPageTests(ImportTestCase):
             reverse("import-batch-detail", args=[batch.pk]),
         )
         self.assertEqual(batch.status, "VALIDATED")
+
+    def test_upload_post_requires_csrf_token(self):
+        teacher = self.make_user("csrf-teacher", "TEACHER")
+        self.client.force_login(teacher)
+        csrf_client = self.client_class(enforce_csrf_checks=True)
+        csrf_client.force_login(teacher)
+
+        response = csrf_client.post(
+            reverse("import-upload"),
+            {
+                "import_type": "PROCESS",
+                "file": csv_upload(PROCESS_HEADERS, []),
+            },
+        )
+
+        self.assertEqual(response.status_code, 403)
 
     def test_teacher_history_excludes_other_teachers_batches(self):
         from data_imports.services import import_dataset

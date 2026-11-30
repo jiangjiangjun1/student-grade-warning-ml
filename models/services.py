@@ -1,5 +1,8 @@
 from django.db import transaction
 
+from audit_logs.models import AuditEvent
+from audit_logs.services import record_audit
+
 from .models import ModelVersion
 
 
@@ -29,4 +32,15 @@ def activate_model(model_version, actor):
         model_version.state = ModelVersion.State.ACTIVE
         model_version.is_selected = True
         model_version.save(update_fields=["state", "is_selected"])
+        record_audit(
+            actor=actor,
+            action=AuditEvent.Action.MODEL_ACTIVATED,
+            object_type="ModelVersion",
+            object_id=model_version.pk,
+            details={
+                "algorithm": model_version.algorithm,
+                "dataset_version": model_version.dataset_version,
+                "data_fingerprint": model_version.data_fingerprint,
+            },
+        )
     return model_version

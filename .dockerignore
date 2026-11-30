@@ -1,0 +1,13 @@
+.git
+.codex
+.planning
+.venv
+__pycache__
+*.py[cod]
+*.sqlite3
+.env
+artifacts
+design-qa.md
+media
+staticfiles
+task_plan.md

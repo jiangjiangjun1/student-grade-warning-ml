@@ -61,10 +61,10 @@ def warning_report_csv(user):
         writer.writerow(
             [
                 record.pk,
-                record.enrollment.student.student_no,
-                offering.term.code,
-                offering.course.code,
-                offering.class_code,
+                _csv_safe(record.enrollment.student.student_no),
+                _csv_safe(offering.term.code),
+                _csv_safe(offering.course.code),
+                _csv_safe(offering.class_code),
                 record.probability if record.probability is not None else "",
                 record.risk_level,
                 record.feature_record.completeness,
@@ -75,3 +75,10 @@ def warning_report_csv(user):
 
 def _count_values(queryset, field):
     return dict(Counter(queryset.values_list(field, flat=True)))
+
+
+def _csv_safe(value):
+    text = str(value)
+    if text.startswith(("=", "+", "-", "@")):
+        return f"'{text}"
+    return text

@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from django.contrib.auth import get_user_model
 from django.db import transaction
 
+from audit_logs.models import AuditEvent
+from audit_logs.services import record_audit
 from warning_center.models import PredictionRecord
 
 from .models import InterventionCase, InterventionUpdate
@@ -39,23 +41,25 @@ def acknowledge_warning(prediction_id, actor):
     if prediction is None:
         raise InterventionAccessDenied("无权访问该预警")
     owner = prediction.run.snapshot.course_offering.teacher
-    case, created = InterventionCase.objects.get_or_create(
-        prediction=prediction,
-        defaults={
-            "owner": owner,
-            "created_by": actor,
-            "status": InterventionCase.Status.PENDING,
-        },
-    )
-    if created:
-        InterventionUpdate.objects.create(
-            case=case,
-            actor=actor,
-            action=InterventionUpdate.Action.CREATED,
-            from_status="",
-            to_status=InterventionCase.Status.PENDING,
-            measure_summary="已确认预警",
+    with transaction.atomic():
+        case, created = InterventionCase.objects.get_or_create(
+            prediction=prediction,
+            defaults={
+                "owner": owner,
+                "created_by": actor,
+                "status": InterventionCase.Status.PENDING,
+            },
         )
+        if created:
+            InterventionUpdate.objects.create(
+                case=case,
+                actor=actor,
+                action=InterventionUpdate.Action.CREATED,
+                from_status="",
+                to_status=InterventionCase.Status.PENDING,
+                measure_summary="已确认预警",
+            )
+            _audit_intervention(actor, case, "CREATED")
     return InterventionResult(case, created)
 
 
@@ -122,6 +126,13 @@ def record_intervention(
             progress=progress.strip(),
             reason=reason.strip(),
         )
+        _audit_intervention(
+            actor,
+            case,
+            "STATUS_CHANGE",
+            from_status=previous_status,
+            to_status=target_status,
+        )
     return InterventionResult(case, created=False)
 
 
@@ -159,4 +170,21 @@ def reassign_intervention_case(case_id, actor, new_owner, reason):
                 "new_owner_id": new_owner.pk,
             },
         )
+        _audit_intervention(
+            actor,
+            case,
+            "REASSIGNED",
+            previous_owner_id=previous_owner_id,
+            new_owner_id=new_owner.pk,
+        )
     return InterventionResult(case, created=False)
+
+
+def _audit_intervention(actor, case, action, **details):
+    record_audit(
+        actor=actor,
+        action=AuditEvent.Action.INTERVENTION,
+        object_type="InterventionCase",
+        object_id=case.pk,
+        details={"action": action, **details},
+    )
