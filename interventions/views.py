@@ -17,6 +17,9 @@ def intervention_list(request):
         "prediction__enrollment__student",
         "owner",
     )
+    requested_status = request.GET.get("status")
+    if requested_status in InterventionCase.Status.values:
+        cases = cases.filter(status=requested_status)
     return render(
         request,
         "interventions/intervention_list.html",

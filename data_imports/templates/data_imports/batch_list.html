@@ -1,50 +1,33 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>导入历史 | 学生成绩预警系统</title>
-</head>
-<body>
-  <main>
-    <p><a href="{% url 'teacher-dashboard' %}">返回工作台</a></p>
-    <h1>导入历史</h1>
-    <p><a href="{% url 'import-upload' %}">上传新文件</a></p>
-
-    {% if batches %}
-      <table>
-        <thead>
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}数据批次 | 学业预警中心{% endblock %}
+{% block page_title %}数据批次{% endblock %}
+{% block page_subtitle %}查看导入批次、校验状态与操作者留痕。{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-header">
+    <div><h2 class="panel-title">导入历史</h2><p class="panel-sub">共 {{ batches|length }} 个可见批次</p></div>
+    <a class="btn btn-primary btn-sm" href="{% url 'import-upload' %}"><i class="bi bi-plus-lg"></i> 上传新文件</a>
+  </div>
+  <div class="table-shell">
+    <table class="data-table">
+      <thead><tr><th>文件</th><th>类型</th><th>状态</th><th>总行数</th><th>错误行数</th><th>操作者</th><th>上传时间</th></tr></thead>
+      <tbody>
+        {% for batch in batches %}
           <tr>
-            <th>文件</th>
-            <th>类型</th>
-            <th>状态</th>
-            <th>总行数</th>
-            <th>错误行数</th>
-            <th>操作者</th>
-            <th>上传时间</th>
+            <td><a href="{% url 'import-batch-detail' batch.pk %}"><strong>{{ batch.original_filename }}</strong></a></td>
+            <td>{{ batch.get_import_type_display }}</td>
+            <td><span class="status-badge {{ batch.status|status_class }}">{{ batch.get_status_display }}</span></td>
+            <td>{{ batch.total_rows }}</td>
+            <td>{{ batch.invalid_rows }}</td>
+            <td>{{ batch.uploaded_by.get_username }}</td>
+            <td>{{ batch.created_at }}</td>
           </tr>
-        </thead>
-        <tbody>
-          {% for batch in batches %}
-            <tr>
-              <td>
-                <a href="{% url 'import-batch-detail' batch.pk %}">
-                  {{ batch.original_filename }}
-                </a>
-              </td>
-              <td>{{ batch.get_import_type_display }}</td>
-              <td>{{ batch.get_status_display }}</td>
-              <td>{{ batch.total_rows }}</td>
-              <td>{{ batch.invalid_rows }}</td>
-              <td>{{ batch.uploaded_by.get_username }}</td>
-              <td>{{ batch.created_at }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <p>暂无导入批次。</p>
-    {% endif %}
-  </main>
-</body>
-</html>
+        {% empty %}
+          <tr><td class="table-empty" colspan="7">暂无导入批次。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

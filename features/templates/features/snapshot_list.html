@@ -1,47 +1,20 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>特征快照 | 学生成绩预警系统</title>
-</head>
-<body>
-  <main>
-    <p><a href="{% url 'teacher-dashboard' %}">返回工作台</a></p>
-    <h1>特征快照</h1>
-
-    {% if snapshots %}
-      <table>
-        <thead>
-          <tr>
-            <th>快照</th>
-            <th>课程班</th>
-            <th>截止时间</th>
-            <th>状态</th>
-            <th>记录数</th>
-            <th>数据版本</th>
-            <th>构建人</th>
-            <th>创建时间</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for snapshot in snapshots %}
-            <tr>
-              <td>#{{ snapshot.pk }}</td>
-              <td>{{ snapshot.course_offering }}</td>
-              <td>{{ snapshot.cutoff_at }}</td>
-              <td>{{ snapshot.get_status_display }}</td>
-              <td>{{ snapshot.record_count }}</td>
-              <td>{{ snapshot.schema_version }}</td>
-              <td>{{ snapshot.created_by.get_username }}</td>
-              <td>{{ snapshot.created_at }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <p>暂无特征快照。</p>
-    {% endif %}
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}特征快照 | 学业预警中心{% endblock %}
+{% block page_title %}特征快照{% endblock %}
+{% block page_subtitle %}检查截止时点、特征数量和快照构建状态。{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-header"><div><h2 class="panel-title">快照批次</h2><p class="panel-sub">共 {{ snapshots|length }} 个可见快照</p></div><a class="btn btn-secondary btn-sm" href="{% url 'import-upload' %}"><i class="bi bi-cloud-arrow-up"></i> 导入过程数据</a></div>
+  <div class="table-shell">
+    <table class="data-table">
+      <thead><tr><th>快照</th><th>课程班</th><th>截止时间</th><th>状态</th><th>记录数</th><th>数据版本</th><th>构建人</th><th>创建时间</th></tr></thead>
+      <tbody>
+        {% for snapshot in snapshots %}
+          <tr><td><strong>#{{ snapshot.pk }}</strong></td><td>{{ snapshot.course_offering }}</td><td>{{ snapshot.cutoff_at }}</td><td><span class="status-badge {{ snapshot.status|status_class }}">{{ snapshot.get_status_display }}</span></td><td>{{ snapshot.record_count }}</td><td>{{ snapshot.schema_version }}</td><td>{{ snapshot.created_by.get_username }}</td><td>{{ snapshot.created_at }}</td></tr>
+        {% empty %}<tr><td class="table-empty" colspan="8">暂无特征快照。</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

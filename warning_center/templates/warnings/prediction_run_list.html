@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}预测批次 | 学业预警中心{% endblock %}
+{% block page_title %}预测批次{% endblock %}
+{% block page_subtitle %}追踪批量预测状态、模型版本和失败原因。{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="table-shell">
+    <table class="data-table">
+      <thead><tr><th>批次</th><th>课程班</th><th>模型</th><th>阈值</th><th>状态</th><th>创建人</th><th>时间</th></tr></thead>
+      <tbody>
+        {% for run in runs %}
+          <tr><td><strong>#{{ run.pk }}</strong><div class="student-id">{{ run.request_key }}</div></td><td>{{ run.snapshot.course_offering }}</td><td>{{ run.model_version.get_algorithm_display }}</td><td>{{ run.threshold_version.version }}</td><td><span class="status-badge {{ run.status|status_class }}">{{ run.get_status_display }}</span></td><td>{{ run.created_by.get_username }}</td><td>{{ run.created_at }}</td></tr>
+        {% empty %}<tr><td class="table-empty" colspan="7">暂无预测批次。</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

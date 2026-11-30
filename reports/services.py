@@ -11,9 +11,21 @@ def build_report_context(user):
     warnings = PredictionRecord.objects.visible_to(user)
     evaluations = EvaluationResult.objects.visible_to(user)
     cases = InterventionCase.objects.visible_to(user)
+    warning_records = warnings.exclude(risk_level="NONE")
+    risk_distribution = _count_values(warning_records, "risk_level")
+    warning_count = sum(risk_distribution.values())
+    risk_percentages = {
+        level: (
+            risk_distribution.get(level, 0) / warning_count * 100
+            if warning_count
+            else 0
+        )
+        for level in ("RED", "YELLOW", "BLUE", "INSUFFICIENT")
+    }
     return {
-        "warning_count": warnings.count(),
-        "risk_distribution": _count_values(warnings, "risk_level"),
+        "warning_count": warning_count,
+        "risk_distribution": risk_distribution,
+        "risk_percentages": risk_percentages,
         "evaluation_count": evaluations.count(),
         "latest_evaluations": evaluations.select_related(
             "prediction_run__snapshot__course_offering",
@@ -43,7 +55,7 @@ def warning_report_csv(user):
         "feature_record",
         "run__snapshot__course_offering__term",
         "run__snapshot__course_offering__course",
-    )
+    ).exclude(risk_level="NONE")
     for record in records:
         offering = record.run.snapshot.course_offering
         writer.writerow(

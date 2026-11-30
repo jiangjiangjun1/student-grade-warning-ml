@@ -1,0 +1,126 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}学生成绩预警系统{% endblock %}</title>
+  <link href="{% static 'vendor/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'vendor/bootstrap-icons.css' %}" rel="stylesheet">
+  <link href="{% static 'css/app.css' %}" rel="stylesheet">
+</head>
+<body class="app-body {% block body_class %}{% endblock %}">
+  <div class="app-shell">
+    <aside class="sidebar" id="appSidebar">
+      <a class="brand" href="{% url 'teacher-dashboard' %}">
+        <span class="brand-mark">预</span>
+        <span>
+          <strong>学业预警中心</strong>
+          <small>Academic Risk Intelligence</small>
+        </span>
+      </a>
+
+      <div class="nav-section-label">
+        {% if current_role == "ADMIN" %}教务管理中心{% else %}教师工作台{% endif %}
+      </div>
+      <nav class="side-nav" aria-label="主导航">
+        <a class="nav-item {% if request.resolver_match.url_name == 'teacher-dashboard' %}active{% endif %}" href="{% url 'teacher-dashboard' %}">
+          <i class="bi bi-grid-1x2-fill"></i><span>{% if current_role == "ADMIN" %}全局看板{% else %}工作台{% endif %}</span>
+        </a>
+        {% if current_role == "ADMIN" %}
+          <a class="nav-item {% if request.resolver_match.url_name == 'admin-management' %}active{% endif %}" href="{% url 'admin-management' %}">
+            <i class="bi bi-people"></i><span>基础管理</span>
+          </a>
+          <a class="nav-item {% if request.resolver_match.url_name == 'import-batch-list' or request.resolver_match.url_name == 'import-batch-detail' %}active{% endif %}" href="{% url 'import-batch-list' %}">
+            <i class="bi bi-cloud-arrow-up"></i><span>数据批次</span>
+          </a>
+          <a class="nav-item {% if request.resolver_match.url_name == 'model-center' %}active{% endif %}" href="{% url 'model-center' %}">
+            <i class="bi bi-cpu"></i><span>模型中心</span>
+          </a>
+          <a class="nav-item {% if request.resolver_match.url_name == 'warning-list' or request.resolver_match.url_name == 'warning-detail' or request.resolver_match.url_name == 'prediction-run-list' %}active{% endif %}" href="{% url 'warning-list' %}">
+            <i class="bi bi-exclamation-triangle"></i><span>预警监督</span>
+          </a>
+          <a class="nav-item {% if request.resolver_match.url_name == 'intervention-list' or request.resolver_match.url_name == 'intervention-detail' %}active{% endif %}" href="{% url 'intervention-list' %}">
+            <i class="bi bi-clipboard2-pulse"></i><span>干预监督</span>
+          </a>
+          <a class="nav-item {% if request.resolver_match.url_name == 'report-dashboard' %}active{% endif %}" href="{% url 'report-dashboard' %}">
+            <i class="bi bi-file-earmark-bar-graph"></i><span>全量报表</span>
+          </a>
+        {% else %}
+          <a class="nav-item {% if request.resolver_match.url_name == 'my-courses' %}active{% endif %}" href="{% url 'my-courses' %}">
+            <i class="bi bi-journal-bookmark"></i><span>我的课程</span>
+          </a>
+          <a class="nav-item {% if request.resolver_match.url_name == 'import-upload' or request.resolver_match.url_name == 'import-batch-list' or request.resolver_match.url_name == 'import-batch-detail' %}active{% endif %}" href="{% url 'import-upload' %}">
+            <i class="bi bi-cloud-arrow-up"></i><span>数据导入</span>
+          </a>
+          <a class="nav-item {% if request.resolver_match.url_name == 'warning-list' or request.resolver_match.url_name == 'warning-detail' or request.resolver_match.url_name == 'prediction-run-list' %}active{% endif %}" href="{% url 'warning-list' %}">
+            <i class="bi bi-exclamation-triangle"></i><span>预警名单</span>
+          </a>
+          <a class="nav-item {% if request.resolver_match.url_name == 'intervention-list' or request.resolver_match.url_name == 'intervention-detail' %}active{% endif %}" href="{% url 'intervention-list' %}">
+            <i class="bi bi-clipboard2-check"></i><span>干预跟踪</span>
+          </a>
+          <a class="nav-item {% if request.resolver_match.url_name == 'feature-snapshot-list' %}active{% endif %}" href="{% url 'feature-snapshot-list' %}">
+            <i class="bi bi-layers"></i><span>特征快照</span>
+          </a>
+          <a class="nav-item {% if request.resolver_match.url_name == 'report-dashboard' %}active{% endif %}" href="{% url 'report-dashboard' %}">
+            <i class="bi bi-file-earmark-bar-graph"></i><span>我的报表</span>
+          </a>
+        {% endif %}
+      </nav>
+
+      <div class="sidebar-profile">
+        <div class="profile-avatar">{{ user_initial }}</div>
+        <div class="profile-copy">
+          <strong>{{ user_display_name }}</strong>
+          <small>{{ role_display }}</small>
+        </div>
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <button class="icon-button sidebar-logout" type="submit" aria-label="退出登录">
+            <i class="bi bi-box-arrow-right"></i>
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    <div class="page-frame">
+      <header class="topbar">
+        <div class="title-group">
+          <button class="icon-button sidebar-toggle" type="button" data-sidebar-toggle aria-label="打开导航">
+            <i class="bi bi-list"></i>
+          </button>
+          <div>
+            <h1 class="page-title">{% block page_title %}工作台{% endblock %}</h1>
+            <p class="page-subtitle">{% block page_subtitle %}{% endblock %}</p>
+            {% block page_kicker %}{% endblock %}
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <form class="search-box" method="get" action="{% url 'warning-list' %}" role="search">
+            <i class="bi bi-search"></i>
+            <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="搜索课程、学生或预警" aria-label="搜索课程、学生或预警">
+          </form>
+          <a class="icon-button notification-button" href="{% url 'warning-list' %}" aria-label="查看预警通知">
+            <i class="bi bi-bell"></i><span class="notification-dot" aria-hidden="true"></span>
+          </a>
+          <div class="top-avatar">{{ user_initial }}</div>
+        </div>
+      </header>
+
+      {% if messages %}
+        <div class="message-stack" aria-live="polite">
+          {% for message in messages %}
+            <div class="app-message {{ message.tags }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <main class="page-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  <div class="sidebar-backdrop" data-sidebar-backdrop></div>
+  <script src="{% static 'js/app.js' %}"></script>
+</body>
+</html>

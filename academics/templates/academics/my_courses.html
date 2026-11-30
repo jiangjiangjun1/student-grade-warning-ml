@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}我的课程 | 学业预警中心{% endblock %}
+{% block page_title %}我的课程{% endblock %}
+{% block page_subtitle %}查看授课课程班、学生规模与最近特征快照。{% endblock %}
+{% block page_kicker %}<div class="page-kicker">教师数据范围仅包含本人课程班</div>{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">课程班列表</h2>
+      <p class="panel-sub">共 {{ offerings|length }} 个课程班</p>
+    </div>
+    <a class="btn btn-primary btn-sm" href="{% url 'import-upload' %}"><i class="bi bi-cloud-arrow-up"></i> 导入数据</a>
+  </div>
+  <div class="table-shell">
+    <table class="data-table">
+      <thead>
+        <tr><th>课程班</th><th>学期</th><th>授课教师</th><th>学生数</th><th>预测时点</th><th>数据入口</th></tr>
+      </thead>
+      <tbody>
+        {% for offering in offerings %}
+          <tr>
+            <td><strong>{{ offering.course.code }} · {{ offering.course.name }}</strong><div class="student-id">{{ offering.class_code }}</div></td>
+            <td>{{ offering.term.code }}</td>
+            <td>{{ offering.teacher.get_username }}</td>
+            <td>{{ offering.enrollment_count }}</td>
+            <td>第 {{ offering.cutoff_week }} 周末<br><span class="student-id">{{ offering.cutoff_at }}</span></td>
+            <td>
+              <a class="btn btn-ghost btn-sm" href="{% url 'feature-snapshot-list' %}">查看快照</a>
+              <a class="btn btn-ghost btn-sm" href="{% url 'warning-list' %}">查看预警</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td class="table-empty" colspan="6">暂无课程班数据。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

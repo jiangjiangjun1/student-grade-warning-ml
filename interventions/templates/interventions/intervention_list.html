@@ -1,46 +1,33 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>干预跟踪 | 学生成绩预警系统</title>
-</head>
-<body>
-  <main>
-    <p><a href="{% url 'teacher-dashboard' %}">返回工作台</a></p>
-    <h1>干预跟踪</h1>
-    {% if cases %}
-      <table>
-        <thead>
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}干预跟踪 | 学业预警中心{% endblock %}
+{% block page_title %}干预{% if current_role == "ADMIN" %}监督{% else %}跟踪{% endif %}{% endblock %}
+{% block page_subtitle %}按教师、课程和风险等级跟踪干预闭环完成情况。{% endblock %}
+{% block content %}
+<form class="filter-bar" method="get">
+  <div class="filter-field"><label for="intervention-status-filter">处理状态</label><select class="form-select" id="intervention-status-filter" name="status"><option value="">全部</option><option value="PENDING" {% if request.GET.status == 'PENDING' %}selected{% endif %}>待处理</option><option value="IN_PROGRESS" {% if request.GET.status == 'IN_PROGRESS' %}selected{% endif %}>进行中</option><option value="COMPLETED" {% if request.GET.status == 'COMPLETED' %}selected{% endif %}>已完成</option><option value="FOLLOWED_UP" {% if request.GET.status == 'FOLLOWED_UP' %}selected{% endif %}>已回验</option><option value="CANCELLED" {% if request.GET.status == 'CANCELLED' %}selected{% endif %}>已取消</option></select></div>
+  <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-funnel"></i> 筛选</button>
+  <a class="btn btn-secondary btn-sm" href="{% url 'report-warning-export' %}"><i class="bi bi-download"></i> 导出预警数据</a>
+</form>
+<section class="panel">
+  <div class="panel-header"><div><h2 class="panel-title">{% if current_role == "ADMIN" %}教师干预闭环{% else %}我的干预案例{% endif %}</h2><p class="panel-sub">共 {{ cases|length }} 个案例</p></div></div>
+  <div class="table-shell">
+    <table class="data-table">
+      <thead><tr><th>案例 / 学生</th><th>课程班</th><th>风险</th><th>状态</th><th>负责人</th><th>最近更新</th><th>操作</th></tr></thead>
+      <tbody>
+        {% for case in cases %}
           <tr>
-            <th>案例</th>
-            <th>学生</th>
-            <th>课程班</th>
-            <th>状态</th>
-            <th>负责人</th>
-            <th>最近更新</th>
+            <td><div class="student-cell"><div class="student-avatar">{{ case.prediction.enrollment.student.display_name|first_char }}</div><div><div class="student-name">{{ case.prediction.enrollment.student.display_name }}</div><div class="student-id">#{{ case.pk }} · {{ case.prediction.enrollment.student.student_no }}</div></div></div></td>
+            <td>{{ case.prediction.run.snapshot.course_offering.course.name }} · {{ case.prediction.run.snapshot.course_offering.class_code }}</td>
+            <td><span class="status-badge {{ case.prediction.risk_level|risk_class }}">{{ case.prediction.get_risk_level_display }}</span></td>
+            <td><span class="status-badge {{ case.status|status_class }}">{{ case.get_status_display }}</span></td>
+            <td>{{ case.owner.get_username }}</td>
+            <td>{{ case.updated_at }}</td>
+            <td><a class="btn btn-ghost btn-sm" href="{% url 'intervention-detail' case.pk %}">查看详情</a></td>
           </tr>
-        </thead>
-        <tbody>
-          {% for case in cases %}
-            <tr>
-              <td>
-                <a href="{% url 'intervention-detail' case.pk %}">
-                  #{{ case.pk }}
-                </a>
-              </td>
-              <td>{{ case.prediction.enrollment.student.student_no }}</td>
-              <td>{{ case.prediction.run.snapshot.course_offering }}</td>
-              <td>{{ case.get_status_display }}</td>
-              <td>{{ case.owner.get_username }}</td>
-              <td>{{ case.updated_at }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <p>暂无干预案例。</p>
-    {% endif %}
-  </main>
-</body>
-</html>
+        {% empty %}<tr><td class="table-empty" colspan="7">暂无干预案例。</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

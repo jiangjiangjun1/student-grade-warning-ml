@@ -1,7 +1,117 @@
+from collections import Counter
+
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db.models import Count
 from django.shortcuts import render
+
+from academics.models import Course, CourseOffering, Enrollment, Term
+from followups.models import EvaluationResult
+from interventions.models import InterventionCase
+from models.models import ModelVersion
+from warning_center.models import PredictionRecord
+
+
+def _is_admin(user):
+    profile = getattr(user, "profile", None)
+    return user.is_superuser or (profile and profile.role == "ADMIN")
 
 
 @login_required
 def dashboard(request):
-    return render(request, "accounts/dashboard.html")
+    admin_view = _is_admin(request.user)
+    offerings = CourseOffering.objects.visible_to(request.user).select_related(
+        "term",
+        "course",
+        "teacher",
+    )
+    warnings = PredictionRecord.objects.visible_to(request.user)
+    interventions = InterventionCase.objects.visible_to(request.user)
+    risk_counts = Counter(warnings.values_list("risk_level", flat=True))
+    intervention_counts = Counter(
+        interventions.values_list("status", flat=True)
+    )
+    active_model = ModelVersion.objects.filter(state="ACTIVE").first()
+    active_metrics = (
+        (active_model.metrics.get("test") or active_model.metrics.get("validation"))
+        if active_model
+        else None
+    )
+    latest_evaluation = EvaluationResult.objects.visible_to(
+        request.user
+    ).first()
+    intervention_total = sum(intervention_counts.values())
+    closed_interventions = (
+        intervention_counts.get("COMPLETED", 0)
+        + intervention_counts.get("FOLLOWED_UP", 0)
+    )
+    risk_total = sum(
+        risk_counts.get(level, 0)
+        for level in ("RED", "YELLOW", "BLUE", "INSUFFICIENT")
+    )
+    risk_percentages = {
+        level: (risk_counts.get(level, 0) / risk_total * 100 if risk_total else 0)
+        for level in ("RED", "YELLOW", "BLUE", "INSUFFICIENT")
+    }
+    context = {
+        "admin_view": admin_view,
+        "offering_count": offerings.count(),
+        "student_count": Enrollment.objects.filter(
+            course_offering__in=offerings,
+            student__status="ACTIVE",
+        ).values("student_id").distinct().count(),
+        "risk_counts": risk_counts,
+        "risk_percentages": risk_percentages,
+        "red_count": risk_counts.get("RED", 0),
+        "risk_total": risk_total,
+        "risk_yellow_end": (
+            risk_percentages["RED"] + risk_percentages["YELLOW"]
+        ),
+        "pending_count": intervention_counts.get("PENDING", 0),
+        "in_progress_count": intervention_counts.get("IN_PROGRESS", 0),
+        "completed_count": intervention_counts.get("COMPLETED", 0),
+        "followed_up_count": intervention_counts.get("FOLLOWED_UP", 0),
+        "intervention_total": intervention_total,
+        "closure_rate": (
+            closed_interventions / intervention_total
+            if intervention_total
+            else 0
+        ),
+        "active_model": active_model,
+        "active_model_recall": (
+            active_metrics.get("recall") if active_metrics else None
+        ),
+        "latest_evaluation": latest_evaluation,
+        "recent_warnings": warnings.select_related(
+            "enrollment__student",
+            "run__snapshot__course_offering__course",
+        ).order_by("-probability")[:5],
+        "recent_offerings": offerings.annotate(
+            enrollment_count=Count("enrollments")
+        ).order_by("term__code", "course__code")[:6],
+    }
+    return render(request, "accounts/dashboard.html", context)
+
+
+@login_required
+def management_dashboard(request):
+    if not _is_admin(request.user):
+        raise PermissionDenied
+    users = get_user_model().objects.select_related("profile").order_by(
+        "username"
+    )
+    return render(
+        request,
+        "accounts/management.html",
+        {
+            "users": users,
+            "terms": Term.objects.order_by("-start_date"),
+            "courses": Course.objects.order_by("code"),
+            "offerings": CourseOffering.objects.select_related(
+                "term",
+                "course",
+                "teacher",
+            ).order_by("term__code", "course__code"),
+        },
+    )

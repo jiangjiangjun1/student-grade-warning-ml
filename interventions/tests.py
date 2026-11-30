@@ -276,3 +276,27 @@ class InterventionWorkflowTests(TestCase):
         self.assertContains(listing, f"#{case.pk}")
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(denied.status_code, 404)
+
+    def test_intervention_list_filters_by_status(self):
+        from interventions.services import record_intervention
+
+        case = self.acknowledge().case
+        record_intervention(
+            case.pk,
+            self.teacher_a,
+            target_status="IN_PROGRESS",
+            measure_summary="安排课后辅导",
+        )
+        self.client.force_login(self.teacher_a)
+
+        pending = self.client.get(
+            reverse("intervention-list"),
+            {"status": "PENDING"},
+        )
+        in_progress = self.client.get(
+            reverse("intervention-list"),
+            {"status": "IN_PROGRESS"},
+        )
+
+        self.assertNotContains(pending, f"#{case.pk}")
+        self.assertContains(in_progress, f"#{case.pk}")
