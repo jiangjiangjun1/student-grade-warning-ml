@@ -2,11 +2,10 @@
 {% load ui_tags %}
 {% block title %}批次详情 | 学业预警中心{% endblock %}
 {% block page_title %}批次详情{% endblock %}
-{% block page_subtitle %}核对文件状态、有效行数与行级错误。{% endblock %}
 {% block content %}
 <section class="panel">
   <div class="panel-header">
-    <div><h2 class="panel-title">{{ batch.original_filename }}</h2><p class="panel-sub">{{ batch.get_import_type_display }} · {{ batch.created_at }}</p></div>
+    <div><h2 class="panel-title">{{ batch.original_filename }}</h2></div>
     <span class="status-badge {{ batch.status|status_class }}">{{ batch.get_status_display }}</span>
   </div>
   <div class="metric-grid" style="grid-template-columns:repeat(3,1fr)">
@@ -20,7 +19,7 @@
   </div>
 </section>
 <section class="panel">
-  <div class="panel-header"><div><h2 class="panel-title">校验明细</h2><p class="panel-sub">错误可定位到行号、字段和稳定错误码</p></div></div>
+  <div class="panel-header"><div><h2 class="panel-title">校验明细</h2></div></div>
   <div class="table-shell">
     <table class="data-table">
       <thead><tr><th>行号</th><th>字段</th><th>错误码</th><th>说明</th></tr></thead>

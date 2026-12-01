@@ -2,7 +2,6 @@
 {% load ui_tags %}
 {% block title %}模型中心 | 学业预警中心{% endblock %}
 {% block page_title %}模型中心{% endblock %}
-{% block page_subtitle %}训练、评估并启用可追溯的风险预测模型。{% endblock %}
 {% block content %}
 {% if active_model %}
   <section class="model-hero">
@@ -24,7 +23,7 @@
 
 <section class="section-grid">
   <article class="panel">
-    <div class="panel-header"><div><h2 class="panel-title">模型比较</h2><p class="panel-sub">最终测试集只用于报告</p></div></div>
+    <div class="panel-header"><div><h2 class="panel-title">模型比较</h2></div></div>
     <div class="table-shell">
       <table class="data-table">
         <thead><tr><th>模型</th><th>Recall</th><th>FPR</th><th>AUC</th><th>Brier</th><th>状态</th><th>操作</th></tr></thead>
@@ -55,7 +54,7 @@
     </div>
   </article>
   <article class="panel">
-    <div class="panel-header"><div><h2 class="panel-title">可复现信息</h2><p class="panel-sub">模型产物与数据口径可追溯</p></div></div>
+    <div class="panel-header"><div><h2 class="panel-title">可复现信息</h2></div></div>
     {% if active_model %}
       <div class="definition-list">
         <div><dt>数据指纹</dt><dd>{{ active_model.data_fingerprint }}</dd></div>

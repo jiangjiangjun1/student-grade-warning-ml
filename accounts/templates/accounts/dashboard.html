@@ -2,7 +2,6 @@
 {% load ui_tags %}
 {% block title %}{% if admin_view %}全校风险总览{% else %}教师工作台{% endif %} | 学业预警中心{% endblock %}
 {% block page_title %}{% if admin_view %}全校风险总览{% else %}早上好，{{ user_display_name }}{% endif %}{% endblock %}
-{% block page_subtitle %}{% if admin_view %}全量监控课程风险、模型表现与干预闭环完成情况。{% else %}这是今天最需要关注的学生与课程动态。{% endif %}{% endblock %}
 {% block page_kicker %}<div class="page-kicker">2026-2027 学年 · 第一学期</div>{% endblock %}
 
 {% block content %}
@@ -37,7 +36,6 @@
     <div class="panel-header">
       <div>
         <h2 class="panel-title">风险分布</h2>
-        <p class="panel-sub">{% if admin_view %}按全校有效预测记录统计{% else %}基于当前可见预警记录统计{% endif %}</p>
       </div>
     </div>
     {% if admin_view %}
@@ -69,22 +67,21 @@
     <div class="panel-header">
       <div>
         <h2 class="panel-title">{% if admin_view %}模型与批次提醒{% else %}今日待办{% endif %}</h2>
-        <p class="panel-sub">{% if admin_view %}关注模型指标与数据质量{% else %}从高优先级预警开始处理{% endif %}</p>
       </div>
       <a class="btn btn-ghost btn-sm" href="{% url 'warning-list' %}">查看全部 <i class="bi bi-arrow-right"></i></a>
     </div>
     <ul class="timeline">
       <li class="timeline-item">
         <span class="timeline-time">09:30</span><span class="timeline-dot" style="--dot: var(--red)"></span>
-        <div><div class="timeline-title">复核高风险预警</div><div class="timeline-copy">优先处理红色等级及数据完整度较低的学生。</div></div>
+        <div><div class="timeline-title">复核高风险预警</div></div>
       </li>
       <li class="timeline-item">
         <span class="timeline-time">13:00</span><span class="timeline-dot" style="--dot: var(--amber)"></span>
-        <div><div class="timeline-title">更新干预计划</div><div class="timeline-copy">补充措施摘要、复查日期与执行进度。</div></div>
+        <div><div class="timeline-title">更新干预计划</div></div>
       </li>
       <li class="timeline-item">
         <span class="timeline-time">16:30</span><span class="timeline-dot" style="--dot: var(--primary)"></span>
-        <div><div class="timeline-title">{% if admin_view %}核对模型表现{% else %}提交本周预警报告{% endif %}</div><div class="timeline-copy">{% if admin_view %}检查 Recall、FPR 与活动模型版本。{% else %}导出当前范围的风险与闭环统计。{% endif %}</div></div>
+        <div><div class="timeline-title">{% if admin_view %}核对模型表现{% else %}提交本周预警报告{% endif %}</div></div>
       </li>
     </ul>
   </article>
@@ -94,7 +91,6 @@
   <div class="panel-header">
     <div>
       <h2 class="panel-title">{% if admin_view %}优先关注课程{% else %}优先处理{% endif %}</h2>
-      <p class="panel-sub">{% if admin_view %}按当前课程班与风险情况排序{% else %}按风险等级和预测概率排序{% endif %}</p>
     </div>
   </div>
   {% if recent_warnings %}

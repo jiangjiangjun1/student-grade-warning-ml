@@ -2,7 +2,6 @@
 {% load ui_tags %}
 {% block title %}干预跟踪 | 学业预警中心{% endblock %}
 {% block page_title %}干预{% if current_role == "ADMIN" %}监督{% else %}跟踪{% endif %}{% endblock %}
-{% block page_subtitle %}按教师、课程和风险等级跟踪干预闭环完成情况。{% endblock %}
 {% block content %}
 <form class="filter-bar" method="get">
   <div class="filter-field"><label for="intervention-status-filter">处理状态</label><select class="form-select" id="intervention-status-filter" name="status"><option value="">全部</option><option value="PENDING" {% if request.GET.status == 'PENDING' %}selected{% endif %}>待处理</option><option value="IN_PROGRESS" {% if request.GET.status == 'IN_PROGRESS' %}selected{% endif %}>进行中</option><option value="COMPLETED" {% if request.GET.status == 'COMPLETED' %}selected{% endif %}>已完成</option><option value="FOLLOWED_UP" {% if request.GET.status == 'FOLLOWED_UP' %}selected{% endif %}>已回验</option><option value="CANCELLED" {% if request.GET.status == 'CANCELLED' %}selected{% endif %}>已取消</option></select></div>
@@ -10,7 +9,7 @@
   <a class="btn btn-secondary btn-sm" href="{% url 'report-warning-export' %}"><i class="bi bi-download"></i> 导出预警数据</a>
 </form>
 <section class="panel">
-  <div class="panel-header"><div><h2 class="panel-title">{% if current_role == "ADMIN" %}教师干预闭环{% else %}我的干预案例{% endif %}</h2><p class="panel-sub">共 {{ cases|length }} 个案例</p></div></div>
+  <div class="panel-header"><div><h2 class="panel-title">{% if current_role == "ADMIN" %}教师干预闭环{% else %}我的干预案例{% endif %} <span class="count-badge">{{ cases|length }}</span></h2></div></div>
   <div class="table-shell">
     <table class="data-table">
       <thead><tr><th>案例 / 学生</th><th>课程班</th><th>风险</th><th>状态</th><th>负责人</th><th>最近更新</th><th>操作</th></tr></thead>
