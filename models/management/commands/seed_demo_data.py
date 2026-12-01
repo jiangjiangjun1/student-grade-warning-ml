@@ -1,18 +1,41 @@
+import hashlib
 from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from accounts.models import UserProfile
-from data_imports.models import DatasetBatch, FollowUpResult, HistoricalOutcome
-from features.models import FeatureSnapshot
+from academics.models import (
+    Course,
+    CourseOffering,
+    Enrollment,
+    Student,
+    Term,
+)
+from audit_logs.models import AuditEvent
+from data_imports.models import (
+    DatasetBatch,
+    DatasetError,
+    FollowUpResult,
+    HistoricalOutcome,
+    ProcessRecord,
+)
+from features.models import FeatureRecord, FeatureSnapshot
+from followups.models import EvaluationResult
 from followups.services import evaluate_predictions
+from interventions.models import InterventionCase, InterventionUpdate
 from interventions.services import acknowledge_warning, record_intervention
+from models.models import ModelVersion
 from models.synthetic import generate_synthetic_dataset
 from models.training import train_and_compare_models
 from models.services import activate_model
-from warning_center.models import PredictionRecord, ThresholdVersion
+from warning_center.models import (
+    PredictionRecord,
+    PredictionRun,
+    ThresholdVersion,
+)
 from warning_center.services import run_batch_prediction
 
 
@@ -24,8 +47,19 @@ class Command(BaseCommand):
         parser.add_argument("--records", type=int, default=120)
         parser.add_argument("--students", type=int, default=60)
         parser.add_argument("--offerings", type=int, default=6)
+        parser.add_argument(
+            "--reset",
+            action="store_true",
+            help="清空业务演示数据后重新生成，仅用于可丢弃的本地数据库",
+        )
+        parser.add_argument("--yes", action="store_true")
 
     def handle(self, *args, **options):
+        if options["reset"]:
+            if not options["yes"]:
+                raise CommandError("--reset 会清空业务演示数据，请同时传入 --yes")
+            _reset_business_data()
+
         User = get_user_model()
         admin, _ = User.objects.get_or_create(username="admin-demo")
         admin.set_password("demo123456")
@@ -107,7 +141,9 @@ class Command(BaseCommand):
             uploaded_by=teacher,
             source_file=f"dataset_batches/demo-followup-{seed}.csv",
             original_filename=f"demo-followup-{seed}.csv",
-            file_sha256=f"{seed:02d}" + "8" * 62,
+            file_sha256=hashlib.sha256(
+                f"demo-followup-{seed}".encode("utf-8")
+            ).hexdigest(),
             file_size=len(training.split.test),
             status=DatasetBatch.Status.VALIDATED,
         )
@@ -136,3 +172,30 @@ class Command(BaseCommand):
                 f" {summary['students']} 学生、{summary['records']} 条记录。"
             )
         )
+
+
+@transaction.atomic
+def _reset_business_data():
+    for model in (
+        AuditEvent,
+        EvaluationResult,
+        InterventionUpdate,
+        InterventionCase,
+        FollowUpResult,
+        PredictionRecord,
+        PredictionRun,
+        DatasetError,
+        ProcessRecord,
+        HistoricalOutcome,
+        FeatureRecord,
+        FeatureSnapshot,
+        Enrollment,
+        CourseOffering,
+        Student,
+        Course,
+        Term,
+        ModelVersion,
+        ThresholdVersion,
+        DatasetBatch,
+    ):
+        model.objects.all().delete()

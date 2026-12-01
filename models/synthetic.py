@@ -15,6 +15,44 @@ from features.services import FEATURE_FIELDS
 
 TARGET_FAILURE_RATE = 0.25
 
+COURSE_CATALOG = (
+    ("CS101", "程序设计基础", "专业必修"),
+    ("CS201", "数据结构与算法", "专业必修"),
+    ("CS202", "计算机组成原理", "专业必修"),
+    ("CS203", "操作系统", "专业必修"),
+    ("CS204", "计算机网络", "专业必修"),
+    ("CS205", "数据库系统原理", "专业必修"),
+    ("CS301", "软件工程", "专业必修"),
+    ("CS302", "人工智能导论", "专业选修"),
+    ("CS303", "机器学习基础", "专业选修"),
+    ("CS304", "Web 应用开发", "专业选修"),
+    ("CS305", "编译原理", "专业选修"),
+    ("CS306", "信息安全基础", "专业选修"),
+)
+
+TERM_SPECS = (
+    ("2025-AUTUMN", date(2025, 9, 1), date(2025, 12, 20)),
+    ("2026-SPRING", date(2026, 2, 20), date(2026, 6, 20)),
+    ("2026-AUTUMN", date(2026, 9, 1), date(2026, 12, 20)),
+)
+
+SURNAMES = (
+    "王", "李", "张", "刘", "陈", "杨", "赵", "黄", "周", "吴",
+    "徐", "孙", "胡", "朱", "高", "林", "何", "郭", "马", "罗",
+    "梁", "宋", "郑", "谢", "韩", "唐", "冯", "于", "董", "萧",
+    "程", "曹", "袁", "邓", "许", "傅", "沈", "曾", "彭", "吕",
+)
+
+GIVEN_NAMES = (
+    "子涵", "梓轩", "雨桐", "浩然", "诗涵", "宇辰", "欣怡", "俊杰",
+    "思远", "梦瑶", "嘉怡", "明轩", "佳宁", "博文", "雅琪", "天宇",
+    "若曦", "子墨", "心怡", "睿泽", "语彤", "一凡", "嘉豪", "雨欣",
+    "沐阳", "思琪", "晨曦", "安琪", "文博", "可欣", "泽宇", "婉清",
+    "景行", "若琳", "书瑶", "志远", "佳琪", "逸飞", "诗雨", "承泽",
+    "梦洁", "皓轩", "静怡", "梓萱", "亦辰", "诗琪", "远航", "雨泽",
+    "思源", "嘉宁",
+)
+
 
 def generate_synthetic_dataframe(
     *,
@@ -29,23 +67,23 @@ def generate_synthetic_dataframe(
         raise ValueError("Record count would create duplicate enrollments")
 
     rng = np.random.default_rng(seed)
-    students = [f"SYN{seed:03d}-S{index:05d}" for index in range(student_count)]
-    offerings = []
-    courses_per_term = max(1, offering_count // 3)
-    term_dates = [
-        (date(2025, 9, 1), date(2025, 12, 20)),
-        (date(2026, 2, 20), date(2026, 6, 20)),
-        (date(2026, 9, 1), date(2026, 12, 20)),
+    students = [
+        _student_profile(seed, index)["student_no"]
+        for index in range(student_count)
     ]
+    offerings = []
+    course_count = min(len(COURSE_CATALOG), offering_count)
+    term_dates = [(start, end) for _, start, end in TERM_SPECS]
     for index in range(offering_count):
         term_index = index % 3
+        course_index = index % course_count
         offerings.append(
             {
                 "offering_key": f"SYN{seed:03d}-O{index:03d}",
                 "term_index": term_index,
-                "term_code": f"SYN{seed:03d}-T{term_index + 1}",
+                "term_code": TERM_SPECS[term_index][0],
                 "term_start_date": term_dates[term_index][0],
-                "course_index": index % courses_per_term,
+                "course_index": course_index,
             }
         )
 
@@ -154,40 +192,36 @@ def generate_synthetic_dataset(
         record_count=record_count,
     )
     tz = ZoneInfo("Asia/Shanghai")
-    term_dates = [
-        (date(2025, 9, 1), date(2025, 12, 20)),
-        (date(2026, 2, 20), date(2026, 6, 20)),
-        (date(2026, 9, 1), date(2026, 12, 20)),
-    ]
+    term_dates = [(start, end) for _, start, end in TERM_SPECS]
     terms = [
         Term.objects.create(
-            code=f"SYN{seed:03d}-T{index + 1}",
+            code=code,
             start_date=start,
             end_date=end,
             total_weeks=16,
         )
-        for index, (start, end) in enumerate(term_dates)
+        for code, start, end in TERM_SPECS
     ]
-    courses_per_term = max(1, offering_count // 3)
+    course_count = min(len(COURSE_CATALOG), offering_count)
     courses = [
         Course.objects.create(
-            code=f"SYN{seed:03d}-C{index + 1}",
-            name=f"模拟课程 {index + 1}",
-            credits=3,
-            course_type="模拟课程",
+            code=code,
+            name=name,
+            credits=3 if "Web" not in name else 2,
+            course_type=course_type,
         )
-        for index in range(courses_per_term)
+        for code, name, course_type in COURSE_CATALOG[:course_count]
     ]
     offerings = {}
     for index in range(offering_count):
         term_index = index % 3
-        course_index = index % courses_per_term
+        course_index = index % course_count
         start_date, end_date = term_dates[term_index]
         key = f"SYN{seed:03d}-O{index:03d}"
         offerings[key] = CourseOffering.objects.create(
             term=terms[term_index],
             course=courses[course_index],
-            class_code=f"T{term_index + 1}-C{course_index + 1}",
+            class_code=f"{index + 1:02d}",
             teacher=actor,
             cutoff_week=8,
             start_at=datetime.combine(start_date, datetime.min.time(), tz),
@@ -203,13 +237,17 @@ def generate_synthetic_dataset(
             ),
         )
 
+    student_profiles = [
+        _student_profile(seed, index)
+        for index in range(student_count)
+    ]
     students = Student.objects.bulk_create(
         [
             Student(
-                student_no=f"SYN{seed:03d}-S{index:05d}",
-                display_name=f"模拟学生 {index + 1}",
+                student_no=profile["student_no"],
+                display_name=profile["display_name"],
             )
-            for index in range(student_count)
+            for profile in student_profiles
         ]
     )
     student_map = {student.student_no: student for student in students}
@@ -332,3 +370,19 @@ def _data_fingerprint(frame):
     import hashlib
 
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _student_profile(seed, index):
+    enrollment_year = 2022 + index % 4
+    class_index = index // 40 + 1
+    serial = index % 40 + 1
+    surname = SURNAMES[index % len(SURNAMES)]
+    given_name = GIVEN_NAMES[
+        (index * 7 + index // len(SURNAMES) + seed) % len(GIVEN_NAMES)
+    ]
+    return {
+        "student_no": (
+            f"{enrollment_year}01{class_index:02d}{serial:02d}"
+        ),
+        "display_name": f"{surname}{given_name}",
+    }
