@@ -2,11 +2,10 @@
 {% load ui_tags %}
 {% block title %}数据批次 | 学业预警中心{% endblock %}
 {% block page_title %}数据批次{% endblock %}
-{% block page_subtitle %}查看导入批次、校验状态与操作者留痕。{% endblock %}
 {% block content %}
 <section class="panel">
   <div class="panel-header">
-    <div><h2 class="panel-title">导入历史</h2><p class="panel-sub">共 {{ batches|length }} 个可见批次</p></div>
+    <div><h2 class="panel-title">导入历史 <span class="count-badge">{{ batches|length }}</span></h2></div>
     <a class="btn btn-primary btn-sm" href="{% url 'import-upload' %}"><i class="bi bi-plus-lg"></i> 上传新文件</a>
   </div>
   <div class="table-shell">

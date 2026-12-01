@@ -2,14 +2,13 @@
 {% load ui_tags %}
 {% block title %}干预详情 | 学业预警中心{% endblock %}
 {% block page_title %}干预案例 #{{ case.pk }}{% endblock %}
-{% block page_subtitle %}记录措施与执行进度，所有变化追加保存。{% endblock %}
 {% block content %}
 <section class="detail-grid">
   <div class="detail-main">
     <article class="panel">
       <div class="detail-grid">
         <div>
-          <div class="student-cell"><div class="profile-avatar">{{ case.prediction.enrollment.student.display_name|first_char }}</div><div><h2 class="panel-title" style="font-size:22px">{{ case.prediction.enrollment.student.display_name }}</h2><p class="panel-sub">{{ case.prediction.enrollment.student.student_no }}</p></div></div>
+          <div class="student-cell"><div class="profile-avatar">{{ case.prediction.enrollment.student.display_name|first_char }}</div><div><h2 class="panel-title" style="font-size:22px">{{ case.prediction.enrollment.student.display_name }}</h2><div class="student-id">{{ case.prediction.enrollment.student.student_no }}</div></div></div>
           <div class="definition-list" style="margin-top:22px">
             <div><dt>课程班</dt><dd>{{ case.prediction.run.snapshot.course_offering }}</dd></div>
             <div><dt>预警等级</dt><dd><span class="status-badge {{ case.prediction.risk_level|risk_class }}">{{ case.prediction.get_risk_level_display }}</span></dd></div>
@@ -19,7 +18,7 @@
           </div>
         </div>
         <div>
-          <div class="panel-sub" style="margin-bottom:14px">更新干预</div>
+          <h2 class="panel-title" style="margin-bottom:14px">更新干预</h2>
           <form method="post" class="form-stack">
             {% csrf_token %}
             <div class="form-row"><label for="intervention-target-status">目标状态</label><select class="form-select" id="intervention-target-status" name="target_status"><option value="IN_PROGRESS">开始干预</option><option value="COMPLETED">完成干预</option><option value="CANCELLED">取消干预</option></select></div>
@@ -35,7 +34,7 @@
   </div>
   <aside class="detail-side">
     <article class="panel">
-      <div class="panel-header"><div><h2 class="panel-title">历史记录</h2><p class="panel-sub">{{ updates|length }} 条增量记录</p></div></div>
+      <div class="panel-header"><div><h2 class="panel-title">历史记录 <span class="count-badge">{{ updates|length }}</span></h2></div></div>
       <ol class="timeline">
         {% for update in updates %}
           <li class="timeline-item"><span class="timeline-time">{{ update.created_at|time:"H:i" }}</span><span class="timeline-dot" style="--dot:{% if update.to_status == 'CANCELLED' %}var(--red){% elif update.to_status == 'IN_PROGRESS' %}var(--amber){% else %}var(--primary){% endif %}"></span><div><div class="timeline-title">{{ update.get_action_display }} · {{ update.to_status }}</div><div class="timeline-copy">{{ update.actor.get_username }}{% if update.measure_summary %}：{{ update.measure_summary }}{% endif %}{% if update.reason %}；原因：{{ update.reason }}{% endif %}</div></div></li>

@@ -2,7 +2,6 @@
 {% load ui_tags %}
 {% block title %}预警详情 | 学业预警中心{% endblock %}
 {% block page_title %}预警详情{% endblock %}
-{% block page_subtitle %}复核风险因素，记录干预计划与执行进度。{% endblock %}
 {% block page_kicker %}<div class="page-kicker">2026-2027 学年 · 第一学期</div>{% endblock %}
 
 {% block content %}
@@ -13,8 +12,8 @@
         <div class="profile-avatar">{{ warning.enrollment.student.display_name|first_char }}</div>
         <div>
           <h2 class="panel-title" style="font-size:23px">{{ warning.enrollment.student.display_name }}</h2>
-          <p class="panel-sub">{{ warning.enrollment.student.student_no }}</p>
-          <div style="margin-top:12px"><span class="status-badge {{ warning.risk_level|risk_class }}">{{ warning.get_risk_level_display }}</span></div>
+          <div class="student-id">{{ warning.enrollment.student.student_no }}</div>
+          <div style="margin-top:12px"><span class="status-badge {{ warning.risk_level|risk_class }}">{{ warning.get_risk_level_display }}</span> <span class="status-badge status-pending">需人工复核</span></div>
         </div>
       </div>
       <div class="definition-list">
@@ -37,7 +36,7 @@
 
 <section class="section-grid">
   <article class="panel">
-    <div class="panel-header"><div><h2 class="panel-title">主要风险因素</h2><p class="panel-sub">Tree SHAP / 标准化贡献</p></div></div>
+    <div class="panel-header"><div><h2 class="panel-title">主要风险因素</h2></div></div>
     <div class="bar-list">
       {% for factor in top_factors %}
         <div>
@@ -53,27 +52,26 @@
     </div>
   </article>
   <article class="panel">
-    <div class="panel-header"><div><h2 class="panel-title">过程数据摘要</h2><p class="panel-sub">只展示截止时点前可用数据</p></div></div>
+    <div class="panel-header"><div><h2 class="panel-title">过程数据摘要</h2></div></div>
     <div class="metric-strip" style="grid-template-columns:repeat(2,1fr)">
       {% for factor in feature_summary %}
         <div class="metric-mini"><span>{{ factor.feature|feature_label }}</span><b style="font-size:18px">{{ factor.value|ratio }}</b></div>
       {% endfor %}
     </div>
-    <p class="help-text" style="margin-top:18px">模型结果为辅助信号，需教师人工复核。风险因素描述的是数据关联，不构成因果结论。</p>
   </article>
 </section>
 
 <section class="section-grid">
   <article class="panel">
-    <div class="panel-header"><div><h2 class="panel-title">干预记录</h2><p class="panel-sub">每次修改均保留增量记录</p></div><a class="btn btn-primary btn-sm" href="{% url 'intervention-list' %}">查看干预</a></div>
-    <div class="empty-state" style="padding:28px"><i class="bi bi-clipboard2-check"></i><div>确认预警后可记录措施、进度和复查日期。</div></div>
+    <div class="panel-header"><div><h2 class="panel-title">干预记录</h2></div><a class="btn btn-primary btn-sm" href="{% url 'intervention-list' %}">查看干预</a></div>
+    <div class="empty-state" style="padding:28px"><i class="bi bi-clipboard2-check"></i><div>暂无干预记录</div></div>
   </article>
   <article class="panel">
-    <div class="panel-header"><div><h2 class="panel-title">下一步建议</h2><p class="panel-sub">辅助决策信号，需人工复核</p></div></div>
+    <div class="panel-header"><div><h2 class="panel-title">下一步建议</h2></div></div>
     <ul class="timeline">
-      <li class="timeline-item"><span class="timeline-time">01</span><span class="timeline-dot" style="--dot:var(--red)"></span><div><div class="timeline-title">优先核查高风险因素</div><div class="timeline-copy">结合作业、测验和出勤数据确认学习困难原因。</div></div></li>
-      <li class="timeline-item"><span class="timeline-time">02</span><span class="timeline-dot" style="--dot:var(--amber)"></span><div><div class="timeline-title">安排课后答疑或辅导</div><div class="timeline-copy">制定可执行的干预计划并设定复查日期。</div></div></li>
-      <li class="timeline-item"><span class="timeline-time">03</span><span class="timeline-dot" style="--dot:var(--blue)"></span><div><div class="timeline-title">期末成绩公布后回验</div><div class="timeline-copy">用真实结果评估预警命中与干预观察效果。</div></div></li>
+      <li class="timeline-item"><span class="timeline-time">01</span><span class="timeline-dot" style="--dot:var(--red)"></span><div><div class="timeline-title">优先核查高风险因素</div></div></li>
+      <li class="timeline-item"><span class="timeline-time">02</span><span class="timeline-dot" style="--dot:var(--amber)"></span><div><div class="timeline-title">安排课后答疑或辅导</div></div></li>
+      <li class="timeline-item"><span class="timeline-time">03</span><span class="timeline-dot" style="--dot:var(--blue)"></span><div><div class="timeline-title">期末成绩公布后回验</div></div></li>
     </ul>
   </article>
 </section>

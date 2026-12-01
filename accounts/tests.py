@@ -135,3 +135,29 @@ class PageFoundationTests(TestCase):
         response = self.client.get(reverse("prediction-run-list"))
 
         self.assertEqual(response.status_code, 200)
+
+    def test_explanatory_page_copy_is_not_rendered(self):
+        login = self.client.get(reverse("login"))
+        self.assertNotContains(login, "连接过程数据、机器学习预测")
+        self.assertNotContains(login, 'class="auth-desc"')
+
+        self.client.force_login(self.teacher)
+        teacher_cases = (
+            ("teacher-dashboard", "这是今天最需要关注"),
+            ("my-courses", "教师数据范围仅包含本人课程班"),
+            ("warning-list", "聚焦高风险学生"),
+        )
+        for route_name, copy in teacher_cases:
+            response = self.client.get(reverse(route_name))
+            self.assertNotContains(response, copy)
+            self.assertNotContains(response, 'class="page-subtitle"')
+
+        self.client.force_login(self.admin)
+        admin_cases = (
+            ("admin-management", "维护用户角色、学期、课程"),
+            ("model-center", "训练、评估并启用可追溯"),
+        )
+        for route_name, copy in admin_cases:
+            response = self.client.get(reverse(route_name))
+            self.assertNotContains(response, copy)
+            self.assertNotContains(response, 'class="page-subtitle"')

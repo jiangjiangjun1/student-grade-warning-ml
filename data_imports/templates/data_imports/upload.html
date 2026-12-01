@@ -1,8 +1,6 @@
 {% extends "base.html" %}
 {% block title %}数据导入 | 学业预警中心{% endblock %}
 {% block page_title %}数据导入{% endblock %}
-{% block page_subtitle %}上传第 8 周末前的过程数据，系统将自动校验并准备特征快照。{% endblock %}
-{% block page_kicker %}<div class="page-kicker">支持 UTF-8 CSV，单文件不超过 10 MB</div>{% endblock %}
 
 {% block content %}
 <section class="panel step-strip">
@@ -15,7 +13,7 @@
 <section class="section-grid">
   <article class="panel">
     <div class="panel-header">
-      <div><h2 class="panel-title">上传过程数据</h2><p class="panel-sub">请使用系统下载的标准模板</p></div>
+      <div><h2 class="panel-title">上传过程数据</h2></div>
     </div>
     <div class="tab-row" style="margin-bottom:16px">
       <a class="tab-pill" href="{% url 'import-template' 'PROCESS' %}">下载过程数据模板</a>
@@ -47,7 +45,7 @@
     </form>
   </article>
   <article class="panel">
-    <div class="panel-header"><div><h2 class="panel-title">导入规则</h2><p class="panel-sub">阻断错误不会生成快照或预测</p></div></div>
+    <div class="panel-header"><div><h2 class="panel-title">导入规则</h2></div></div>
     <div class="bar-list">
       <div class="bar-row"><span>表头匹配</span><div class="bar-track"><div class="bar-fill" style="width:100%;--bar:var(--primary)"></div></div><span>必须</span></div>
       <div class="bar-row"><span>预测时点</span><div class="bar-track"><div class="bar-fill" style="width:100%;--bar:var(--cyan)"></div></div><span>≤ 8 周</span></div>

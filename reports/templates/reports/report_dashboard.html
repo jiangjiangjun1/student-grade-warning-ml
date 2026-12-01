@@ -2,7 +2,6 @@
 {% load ui_tags %}
 {% block title %}统计报表 | 学业预警中心{% endblock %}
 {% block page_title %}{% if current_role == "ADMIN" %}全量报表{% else %}我的报表{% endif %}{% endblock %}
-{% block page_subtitle %}查看当前数据范围内的风险分布、模型回验和干预完成情况。{% endblock %}
 {% block content %}
 <section class="metric-grid">
   <article class="metric-card" style="--accent:var(--primary)"><div class="metric-icon"><i class="bi bi-exclamation-triangle"></i></div><div class="metric-label">预警记录</div><div class="metric-value">{{ warning_count }}</div></article>
@@ -12,7 +11,7 @@
 </section>
 <section class="section-grid">
   <article class="panel">
-    <div class="panel-header"><div><h2 class="panel-title">风险等级分布</h2><p class="panel-sub">当前用户可见范围</p></div></div>
+    <div class="panel-header"><div><h2 class="panel-title">风险等级分布</h2></div></div>
     <div class="bar-list">
       <div class="bar-row"><span>高风险</span><div class="bar-track"><div class="bar-fill" style="width:{{ risk_percentages.RED|ratio:1 }}%;--bar:var(--red)"></div></div><b>{{ risk_distribution.RED|default:0 }}</b></div>
       <div class="bar-row"><span>中风险</span><div class="bar-track"><div class="bar-fill" style="width:{{ risk_percentages.YELLOW|ratio:1 }}%;--bar:var(--amber)"></div></div><b>{{ risk_distribution.YELLOW|default:0 }}</b></div>
@@ -21,7 +20,7 @@
     </div>
   </article>
   <article class="panel">
-    <div class="panel-header"><div><h2 class="panel-title">干预状态</h2><p class="panel-sub">仅作观察统计，不宣称因果关系</p></div></div>
+    <div class="panel-header"><div><h2 class="panel-title">干预状态</h2></div></div>
     <div class="metric-strip" style="grid-template-columns:repeat(2,1fr)">
       <div class="metric-mini"><span>待处理</span><b>{{ intervention_status_counts.PENDING|default:0 }}</b></div>
       <div class="metric-mini"><span>进行中</span><b>{{ intervention_status_counts.IN_PROGRESS|default:0 }}</b></div>
@@ -31,7 +30,7 @@
   </article>
 </section>
 <section class="panel">
-  <div class="panel-header"><div><h2 class="panel-title">最近回验</h2><p class="panel-sub">固定测试口径与真实期末结果匹配</p></div><a class="btn btn-secondary btn-sm" href="{% url 'report-warning-export' %}"><i class="bi bi-download"></i> 导出当前范围 CSV</a></div>
+  <div class="panel-header"><div><h2 class="panel-title">最近回验</h2></div><a class="btn btn-secondary btn-sm" href="{% url 'report-warning-export' %}"><i class="bi bi-download"></i> 导出当前范围 CSV</a></div>
   <div class="table-shell">
     <table class="data-table">
       <thead><tr><th>预测批次</th><th>回验批次</th><th>匹配数</th><th>召回率</th><th>误报率</th><th>AUC</th><th>生成时间</th></tr></thead>

@@ -1,8 +1,6 @@
 {% extends "base.html" %}
 {% block title %}基础管理 | 学业预警中心{% endblock %}
 {% block page_title %}基础管理{% endblock %}
-{% block page_subtitle %}维护用户角色、学期、课程、课程班与授课分配。{% endblock %}
-{% block page_kicker %}<div class="page-kicker">教务管理者全量范围</div>{% endblock %}
 
 {% block content %}
 <section class="metric-grid">
@@ -30,14 +28,14 @@
 
 <section class="section-grid">
   <article class="panel">
-    <div class="panel-header"><div><h2 class="panel-title">用户与角色</h2><p class="panel-sub">教师和教务管理者登录主体</p></div></div>
+    <div class="panel-header"><div><h2 class="panel-title">用户与角色</h2></div></div>
     <div class="table-shell"><table class="data-table">
       <thead><tr><th>账号</th><th>角色</th><th>状态</th></tr></thead>
       <tbody>{% for item in users %}<tr><td><strong>{{ item.get_username }}</strong></td><td>{% if item.profile %}{{ item.profile.get_role_display }}{% else %}未配置{% endif %}</td><td><span class="status-badge {% if item.is_active %}status-success{% else %}status-muted{% endif %}">{% if item.is_active %}启用{% else %}停用{% endif %}</span></td></tr>{% empty %}<tr><td class="table-empty" colspan="3">暂无用户。</td></tr>{% endfor %}</tbody>
     </table></div>
   </article>
   <article class="panel">
-    <div class="panel-header"><div><h2 class="panel-title">课程班与授课分配</h2><p class="panel-sub">教师数据范围的核心依据</p></div></div>
+    <div class="panel-header"><div><h2 class="panel-title">课程班与授课分配</h2></div></div>
     <div class="table-shell"><table class="data-table">
       <thead><tr><th>课程班</th><th>学期</th><th>教师</th></tr></thead>
       <tbody>{% for offering in offerings %}<tr><td><strong>{{ offering.course.code }} · {{ offering.class_code }}</strong><div class="student-id">{{ offering.course.name }}</div></td><td>{{ offering.term.code }}</td><td>{{ offering.teacher.get_username }}</td></tr>{% empty %}<tr><td class="table-empty" colspan="3">暂无课程班。</td></tr>{% endfor %}</tbody>
@@ -46,7 +44,7 @@
 </section>
 
 <section class="panel">
-  <div class="panel-header"><div><h2 class="panel-title">课程目录</h2><p class="panel-sub">课程代码在全校范围内唯一</p></div></div>
+  <div class="panel-header"><div><h2 class="panel-title">课程目录</h2></div></div>
   <div class="table-shell"><table class="data-table">
     <thead><tr><th>课程代码</th><th>名称</th><th>学分</th><th>类型</th></tr></thead>
     <tbody>{% for course in courses %}<tr><td><strong>{{ course.code }}</strong></td><td>{{ course.name }}</td><td>{{ course.credits }}</td><td>{{ course.course_type }}</td></tr>{% empty %}<tr><td class="table-empty" colspan="4">暂无课程。</td></tr>{% endfor %}</tbody>
