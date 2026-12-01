@@ -38,8 +38,8 @@
                 <td>{{ metrics.brier_score|ratio }}</td>
                 <td><span class="status-badge {{ model.state|status_class }}">{{ model.get_state_display }}</span></td>
                 <td>
-                  {% if model.state == "EVALUATED" %}
-                    <form method="post" data-confirm="启用后将切换当前预测模型，确认继续吗？">{% csrf_token %}<input type="hidden" name="model_id" value="{{ model.pk }}"><button class="btn btn-primary btn-sm" type="submit">启用</button></form>
+                  {% if model.state == "EVALUATED" or model.state == "RETIRED" %}
+                    <form method="post" data-confirm="启用后将切换当前预测模型，确认继续吗？">{% csrf_token %}<input type="hidden" name="model_id" value="{{ model.pk }}"><button class="btn btn-primary btn-sm" type="submit">{% if model.state == "RETIRED" %}重新启用{% else %}启用{% endif %}</button></form>
                   {% elif model.state == "ACTIVE" %}
                     <span class="help-text">当前使用</span>
                   {% else %}

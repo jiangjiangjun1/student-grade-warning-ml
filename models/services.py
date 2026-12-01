@@ -17,11 +17,19 @@ def activate_model(model_version, actor):
         or (profile and profile.role == "ADMIN")
     ):
         raise ModelActivationError("只有教务管理者可以启用模型")
-    if model_version.state != ModelVersion.State.EVALUATED:
-        raise ModelActivationError("只有已评估模型可以启用")
+    current_state = ModelVersion.objects.values_list(
+        "state",
+        flat=True,
+    ).get(pk=model_version.pk)
+    if current_state not in {
+        ModelVersion.State.EVALUATED,
+        ModelVersion.State.RETIRED,
+    }:
+        raise ModelActivationError("只有已评估或已停用模型可以启用")
     if not model_version.artifact or not model_version.metrics:
         raise ModelActivationError("模型产物或指标不完整")
 
+    previous_state = current_state
     with transaction.atomic():
         ModelVersion.objects.filter(state=ModelVersion.State.ACTIVE).update(
             state=ModelVersion.State.RETIRED
@@ -41,6 +49,7 @@ def activate_model(model_version, actor):
                 "algorithm": model_version.algorithm,
                 "dataset_version": model_version.dataset_version,
                 "data_fingerprint": model_version.data_fingerprint,
+                "previous_state": previous_state,
             },
         )
     return model_version
