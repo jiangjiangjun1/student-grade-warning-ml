@@ -12,6 +12,14 @@ python -m venv .venv
 .venv/bin/python manage.py runserver
 ```
 
+如果本地已有旧演示数据，可清空业务演示数据后重新生成计算机专业课程和真实感学生姓名：
+
+```bash
+.venv/bin/python manage.py seed_demo_data --reset --yes
+```
+
+`--reset` 仅适用于可丢弃的本地演示数据库。
+
 本地演示账号：
 
 - 教师：`teacher-demo` / `demo123456`

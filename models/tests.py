@@ -3,6 +3,8 @@ import tempfile
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 
 
@@ -55,6 +57,14 @@ class SyntheticDataTests(MachineLearningTestCase):
         self.assertFalse(
             first.duplicated(["student_no", "offering_key"]).any()
         )
+        self.assertFalse(first["student_no"].str.contains("SYN").any())
+        self.assertTrue(
+            first["student_no"].str.fullmatch(r"\d{10}").all()
+        )
+        self.assertEqual(
+            set(first["term_code"]),
+            {"2025-AUTUMN", "2026-SPRING", "2026-AUTUMN"},
+        )
 
     def test_database_generator_creates_snapshots_features_and_labels(self):
         from models.synthetic import generate_synthetic_dataset
@@ -84,6 +94,20 @@ class SyntheticDataTests(MachineLearningTestCase):
             apps.get_model("data_imports", "HistoricalOutcome").objects.count(),
             120,
         )
+        Student = apps.get_model("academics", "Student")
+        Course = apps.get_model("academics", "Course")
+        self.assertFalse(
+            Student.objects.filter(display_name__contains="模拟").exists()
+        )
+        self.assertTrue(
+            Course.objects.filter(
+                name__in=["程序设计基础", "数据结构与算法"]
+            ).exists()
+        )
+
+    def test_demo_reset_requires_explicit_confirmation(self):
+        with self.assertRaises(CommandError):
+            call_command("seed_demo_data", "--reset", verbosity=0)
 
 
 class ModelTrainingTests(MachineLearningTestCase):
