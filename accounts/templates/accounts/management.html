@@ -26,12 +26,35 @@
   </article>
 </section>
 
+<section class="panel">
+  <div class="panel-header"><div><h2 class="panel-title">新增教师账号</h2></div></div>
+  <form method="post" class="form-stack">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create_teacher">
+    {% if form.errors %}
+      <div class="app-message error" role="alert">
+        {% for field in form %}{% for error in field.errors %}<div>{{ field.label }}：{{ error }}</div>{% endfor %}{% endfor %}
+      </div>
+    {% endif %}
+    <div class="form-grid">
+      <div class="form-row"><label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>{{ form.username }}</div>
+      <div class="form-row"><label for="{{ form.display_name.id_for_label }}">{{ form.display_name.label }}</label>{{ form.display_name }}</div>
+      <div class="form-row"><label for="{{ form.password1.id_for_label }}">{{ form.password1.label }}</label>{{ form.password1 }}</div>
+      <div class="form-row"><label for="{{ form.password2.id_for_label }}">{{ form.password2.label }}</label>{{ form.password2 }}</div>
+    </div>
+    <div class="form-actions">
+      <label class="checkbox-row">{{ form.is_active }} <span>{{ form.is_active.label }}</span></label>
+      <button class="btn btn-primary" type="submit"><i class="bi bi-person-plus"></i> 新增教师</button>
+    </div>
+  </form>
+</section>
+
 <section class="section-grid">
   <article class="panel">
     <div class="panel-header"><div><h2 class="panel-title">用户与角色</h2></div></div>
     <div class="table-shell"><table class="data-table">
-      <thead><tr><th>账号</th><th>角色</th><th>状态</th></tr></thead>
-      <tbody>{% for item in users %}<tr><td><strong>{{ item.get_username }}</strong></td><td>{% if item.profile %}{{ item.profile.get_role_display }}{% else %}未配置{% endif %}</td><td><span class="status-badge {% if item.is_active %}status-success{% else %}status-muted{% endif %}">{% if item.is_active %}启用{% else %}停用{% endif %}</span></td></tr>{% empty %}<tr><td class="table-empty" colspan="3">暂无用户。</td></tr>{% endfor %}</tbody>
+      <thead><tr><th>账号</th><th>姓名</th><th>角色</th><th>状态</th><th>操作</th></tr></thead>
+      <tbody>{% for item in users %}<tr><td><strong>{{ item.get_username }}</strong></td><td>{% if item.first_name or item.last_name %}{{ item.first_name }}{{ item.last_name }}{% else %}—{% endif %}</td><td>{% if item.profile %}{{ item.profile.get_role_display }}{% else %}未配置{% endif %}</td><td><span class="status-badge {% if item.is_active %}status-success{% else %}status-muted{% endif %}">{% if item.is_active %}启用{% else %}停用{% endif %}</span></td><td>{% if item.profile.role == "TEACHER" %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle_active"><input type="hidden" name="user_id" value="{{ item.pk }}"><button class="btn btn-ghost btn-sm" type="submit">{% if item.is_active %}停用{% else %}启用{% endif %}</button></form>{% else %}—{% endif %}</td></tr>{% empty %}<tr><td class="table-empty" colspan="5">暂无用户。</td></tr>{% endfor %}</tbody>
     </table></div>
   </article>
   <article class="panel">

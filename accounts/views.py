@@ -1,16 +1,24 @@
 from collections import Counter
 
+from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 
 from academics.models import Course, CourseOffering, Enrollment, Term
 from followups.models import EvaluationResult
 from interventions.models import InterventionCase
 from models.models import ModelVersion
 from warning_center.models import PredictionRecord
+
+from .forms import TeacherAccountForm
+from .services import (
+    AccountManagementError,
+    create_teacher_account,
+    toggle_teacher_account,
+)
 
 
 def _is_admin(user):
@@ -98,6 +106,43 @@ def dashboard(request):
 def management_dashboard(request):
     if not _is_admin(request.user):
         raise PermissionDenied
+    form = TeacherAccountForm()
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "create_teacher":
+            form = TeacherAccountForm(request.POST)
+            if form.is_valid():
+                try:
+                    user = create_teacher_account(
+                        actor=request.user,
+                        username=form.cleaned_data["username"],
+                        display_name=form.cleaned_data["display_name"],
+                        password=form.cleaned_data["password1"],
+                        is_active=form.cleaned_data["is_active"],
+                    )
+                except AccountManagementError as error:
+                    messages.error(request, str(error))
+                else:
+                    messages.success(
+                        request,
+                        f"教师账号 {user.username} 已创建。",
+                    )
+                    return redirect("admin-management")
+        elif action == "toggle_active":
+            try:
+                user = toggle_teacher_account(
+                    actor=request.user,
+                    user_id=request.POST.get("user_id"),
+                )
+            except AccountManagementError as error:
+                messages.error(request, str(error))
+            else:
+                messages.success(
+                    request,
+                    f"教师账号 {user.username} 已"
+                    f"{'启用' if user.is_active else '停用'}。",
+                )
+            return redirect("admin-management")
     users = get_user_model().objects.select_related("profile").order_by(
         "username"
     )
@@ -106,6 +151,7 @@ def management_dashboard(request):
         "accounts/management.html",
         {
             "users": users,
+            "form": form,
             "terms": Term.objects.order_by("-start_date"),
             "courses": Course.objects.order_by("code"),
             "offerings": CourseOffering.objects.select_related(

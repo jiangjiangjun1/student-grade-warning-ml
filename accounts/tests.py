@@ -161,3 +161,104 @@ class PageFoundationTests(TestCase):
             response = self.client.get(reverse(route_name))
             self.assertNotContains(response, copy)
             self.assertNotContains(response, 'class="page-subtitle"')
+
+    def test_admin_can_create_teacher_account(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("admin-management"),
+            {
+                "action": "create_teacher",
+                "username": "teacher-new",
+                "display_name": "陈老师",
+                "password1": "StrongPass-2026",
+                "password2": "StrongPass-2026",
+                "is_active": "on",
+            },
+        )
+
+        self.assertRedirects(response, reverse("admin-management"))
+        user = get_user_model().objects.get(username="teacher-new")
+        self.assertEqual(user.profile.role, "TEACHER")
+        self.assertTrue(user.is_active)
+        self.assertFalse(user.is_staff)
+        audit = apps.get_model("audit_logs", "AuditEvent").objects.get(
+            action="ACCOUNT"
+        )
+        self.assertEqual(audit.actor, self.admin)
+        self.assertEqual(audit.object_id, str(user.pk))
+
+    def test_duplicate_teacher_username_is_rejected(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("admin-management"),
+            {
+                "action": "create_teacher",
+                "username": self.teacher.username,
+                "display_name": "重复老师",
+                "password1": "StrongPass-2026",
+                "password2": "StrongPass-2026",
+                "is_active": "on",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "该账号已存在")
+
+    def test_teacher_cannot_manage_accounts(self):
+        self.client.force_login(self.teacher)
+
+        response = self.client.post(
+            reverse("admin-management"),
+            {
+                "action": "toggle_active",
+                "user_id": self.admin.pk,
+            },
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_can_toggle_teacher_account(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("admin-management"),
+            {
+                "action": "toggle_active",
+                "user_id": self.teacher.pk,
+            },
+        )
+
+        self.assertRedirects(response, reverse("admin-management"))
+        self.teacher.refresh_from_db()
+        self.assertFalse(self.teacher.is_active)
+        audit = apps.get_model("audit_logs", "AuditEvent").objects.get(
+            action="ACCOUNT"
+        )
+        self.assertEqual(audit.details["action"], "DISABLED")
+
+    def test_teacher_account_form_rejects_password_errors(self):
+        from accounts.forms import TeacherAccountForm
+
+        mismatch = TeacherAccountForm(
+            {
+                "username": "teacher-mismatch",
+                "display_name": "陈老师",
+                "password1": "StrongPass-2026",
+                "password2": "DifferentPass-2026",
+            }
+        )
+        weak = TeacherAccountForm(
+            {
+                "username": "teacher-weak",
+                "display_name": "陈老师",
+                "password1": "12345678",
+                "password2": "12345678",
+            }
+        )
+
+        self.assertFalse(mismatch.is_valid())
+        self.assertIn("password2", mismatch.errors)
+        self.assertFalse(weak.is_valid())
+        self.assertIn("password1", weak.errors)
