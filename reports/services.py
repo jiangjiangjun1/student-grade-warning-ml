@@ -40,14 +40,15 @@ def warning_report_csv(user):
     writer = csv.writer(output)
     writer.writerow(
         [
-            "warning_id",
-            "student_no",
-            "term_code",
-            "course_code",
-            "class_code",
-            "probability",
-            "risk_level",
-            "completeness",
+            "预警编号",
+            "学号",
+            "学期",
+            "课程代码",
+            "课程名称",
+            "课程班",
+            "预测概率（0-1）",
+            "风险等级",
+            "数据完整度（0-1）",
         ]
     )
     records = PredictionRecord.objects.visible_to(user).select_related(
@@ -62,15 +63,16 @@ def warning_report_csv(user):
             [
                 record.pk,
                 _csv_safe(record.enrollment.student.student_no),
-                _csv_safe(offering.term.code),
+                _csv_safe(_term_label(offering.term.code)),
                 _csv_safe(offering.course.code),
+                _csv_safe(offering.course.name),
                 _csv_safe(offering.class_code),
                 record.probability if record.probability is not None else "",
-                record.risk_level,
+                record.get_risk_level_display(),
                 record.feature_record.completeness,
             ]
         )
-    return output.getvalue()
+    return "\ufeff" + output.getvalue()
 
 
 def _count_values(queryset, field):
@@ -82,3 +84,11 @@ def _csv_safe(value):
     if text.startswith(("=", "+", "-", "@")):
         return f"'{text}"
     return text
+
+
+def _term_label(code):
+    return {
+        "2025-AUTUMN": "2025-2026学年第一学期",
+        "2026-SPRING": "2025-2026学年第二学期",
+        "2026-AUTUMN": "2026-2027学年第一学期",
+    }.get(code, code)

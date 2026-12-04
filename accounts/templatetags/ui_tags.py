@@ -1,5 +1,7 @@
 from django import template
 
+from data_imports.labels import FIELD_LABELS
+
 register = template.Library()
 
 
@@ -80,6 +82,13 @@ def feature_label(value):
         "prior_course_average": "前序课程均分",
         "prior_failed_courses": "历史不及格门次",
     }.get(value, value)
+
+
+@register.filter
+def import_field_label(value):
+    if not value:
+        return "整行"
+    return FIELD_LABELS.get(value, value)
 
 
 @register.filter

@@ -166,6 +166,27 @@ class ProcessImportTests(ImportTestCase):
         self.assertEqual(audit.result, "SUCCESS")
         self.assertEqual(audit.actor, teacher)
 
+    def test_chinese_process_headers_are_accepted(self):
+        from data_imports.labels import PROCESS_HEADER_LABELS, PROCESS_HEADERS
+        from data_imports.services import import_dataset
+
+        teacher = self.make_user("teacher-chinese", "TEACHER")
+        offering = self.make_enrollment(teacher, "S0001")
+        english_row = process_row("S0001", offering.pk)
+        chinese_row = {
+            label: english_row[field]
+            for field, label in zip(PROCESS_HEADERS, PROCESS_HEADER_LABELS)
+        }
+
+        result = import_dataset(
+            csv_upload(PROCESS_HEADER_LABELS, [chinese_row]),
+            "PROCESS",
+            teacher,
+        )
+
+        self.assertEqual(result.batch.status, "VALIDATED")
+        self.assertEqual(result.batch.valid_rows, 1)
+
     def test_invalid_score_rejects_batch_with_row_level_error(self):
         from data_imports.services import import_dataset
 
@@ -308,6 +329,28 @@ class ProcessImportTests(ImportTestCase):
         self.assertEqual(result.batch.status, "VALIDATED")
         self.assertEqual(result.batch.historical_outcomes.count(), 1)
 
+    def test_chinese_outcome_headers_are_accepted(self):
+        from data_imports.labels import OUTCOME_HEADER_LABELS
+        from data_imports.services import import_dataset
+
+        teacher = self.make_user("teacher-outcome-cn", "TEACHER")
+        offering = self.make_enrollment(teacher, "S0001")
+        row = {
+            "学号": "S0001",
+            "课程班ID": str(offering.pk),
+            "期末总评成绩": "72.5",
+            "成绩发布时间": "2026-12-21T09:00:00+08:00",
+        }
+
+        result = import_dataset(
+            csv_upload(OUTCOME_HEADER_LABELS, [row]),
+            "HISTORICAL_OUTCOME",
+            teacher,
+        )
+
+        self.assertEqual(result.batch.status, "VALIDATED")
+        self.assertEqual(result.batch.historical_outcomes.count(), 1)
+
     def test_followup_import_creates_result_record(self):
         from data_imports.services import import_dataset
 
@@ -433,7 +476,51 @@ class ImportPageTests(ImportTestCase):
         )
 
         self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.content.startswith(b"\xef\xbb\xbf"))
         self.assertEqual(
-            response.content.decode("utf-8").strip(),
-            ",".join(PROCESS_HEADERS),
+            response.content.decode("utf-8-sig").strip(),
+            ",".join(
+                (
+                    "学号",
+                    "课程班ID",
+                    "数据截止周次",
+                    "数据更新时间",
+                    "作业完成率",
+                    "作业平均分",
+                    "迟交次数",
+                    "缺交次数",
+                    "测验完成率",
+                    "测验平均分",
+                    "最近测验变化",
+                    "出勤率",
+                    "缺勤次数",
+                    "期中成绩",
+                    "期中成绩百分位",
+                    "平台活跃天数",
+                    "平台学习时长（分钟）",
+                    "讨论参与次数",
+                    "前序课程平均分",
+                    "前序不及格门次",
+                )
+            ),
         )
+
+    def test_batch_error_displays_chinese_field_label(self):
+        from data_imports.services import import_dataset
+
+        teacher = self.make_user("teacher-error-copy", "TEACHER")
+        offering = self.make_enrollment(teacher, "S0001")
+        row = process_row("S0001", offering.pk)
+        row["assignment_average_score"] = "101"
+        result = import_dataset(
+            csv_upload(PROCESS_HEADERS, [row]),
+            "PROCESS",
+            teacher,
+        )
+        self.client.force_login(teacher)
+
+        response = self.client.get(
+            reverse("import-batch-detail", args=[result.batch.pk])
+        )
+
+        self.assertContains(response, "作业平均分")
