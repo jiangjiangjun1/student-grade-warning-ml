@@ -25,7 +25,7 @@
       <thead><tr><th>行号</th><th>字段</th><th>错误码</th><th>说明</th></tr></thead>
       <tbody>
         {% for error in errors %}
-          <tr><td>{{ error.row_number }}</td><td>{{ error.field_name|default:"—" }}</td><td><span class="status-badge status-failed">{{ error.error_code }}</span></td><td>{{ error.message }}</td></tr>
+          <tr><td>{{ error.row_number }}</td><td>{{ error.field_name|import_field_label }}</td><td><span class="status-badge status-failed">{{ error.error_code }}</span></td><td>{{ error.message }}</td></tr>
         {% empty %}
           <tr><td class="table-empty" colspan="4">无校验错误。</td></tr>
         {% endfor %}

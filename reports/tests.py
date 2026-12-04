@@ -51,7 +51,7 @@ class ReportScopeTests(TestCase):
         PredictionRecord = apps.get_model("warnings", "PredictionRecord")
 
         term = Term.objects.create(
-            code="2026-fall",
+            code="2026-AUTUMN",
             start_date=date(2026, 9, 1),
             end_date=date(2026, 12, 20),
             total_weeks=16,
@@ -159,7 +159,12 @@ class ReportScopeTests(TestCase):
 
         body = response.content.decode("utf-8")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("student_no", body)
+        self.assertTrue(response.content.startswith(b"\xef\xbb\xbf"))
+        self.assertIn("学号", body)
+        self.assertIn("风险等级", body)
+        self.assertIn("2026-2027学年第一学期", body)
+        self.assertIn("高风险", body)
+        self.assertNotIn("student_no", body)
         self.assertIn("S0001", body)
         self.assertNotIn("S0002", body)
         audit = apps.get_model("audit_logs", "AuditEvent").objects.get()

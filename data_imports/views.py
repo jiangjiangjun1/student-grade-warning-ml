@@ -6,8 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from .forms import DatasetImportForm
 from .models import DatasetBatch
 from .services import (
-    OUTCOME_HEADERS,
-    PROCESS_HEADERS,
+    import_template_csv,
     import_dataset,
 )
 
@@ -55,18 +54,13 @@ def batch_detail(request, pk):
 
 @login_required
 def download_template(request, import_type):
-    if import_type == DatasetBatch.ImportType.PROCESS:
-        headers = PROCESS_HEADERS
-    elif import_type in {
-        DatasetBatch.ImportType.HISTORICAL_OUTCOME,
-        DatasetBatch.ImportType.FOLLOW_UP,
-    }:
-        headers = OUTCOME_HEADERS
-    else:
+    try:
+        content = import_template_csv(import_type)
+    except ValueError:
         raise Http404
 
     response = HttpResponse(
-        ",".join(headers) + "\n",
+        content,
         content_type="text/csv; charset=utf-8",
     )
     response["Content-Disposition"] = (

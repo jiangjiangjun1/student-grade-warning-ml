@@ -22,39 +22,16 @@ from .models import (
     HistoricalOutcome,
     ProcessRecord,
 )
+from .labels import (
+    HEADER_ALIASES,
+    OUTCOME_HEADER_LABELS,
+    OUTCOME_HEADERS,
+    PROCESS_HEADER_LABELS,
+    PROCESS_HEADERS,
+)
 
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
-
-PROCESS_HEADERS = (
-    "student_no",
-    "course_offering_id",
-    "observed_through_week",
-    "data_updated_at",
-    "assignment_completion_rate",
-    "assignment_average_score",
-    "late_submission_count",
-    "missing_submission_count",
-    "quiz_completion_rate",
-    "quiz_average_score",
-    "quiz_recent_delta",
-    "attendance_rate",
-    "absence_count",
-    "midterm_score",
-    "midterm_rank_percentile",
-    "platform_active_days",
-    "platform_study_minutes",
-    "discussion_posts",
-    "prior_course_average",
-    "prior_failed_courses",
-)
-
-OUTCOME_HEADERS = (
-    "student_no",
-    "course_offering_id",
-    "final_total_score",
-    "published_at",
-)
 
 FORBIDDEN_FIELDS = {
     "final_total_score",
@@ -172,7 +149,24 @@ def import_dataset(uploaded_file, import_type, user):
         else OUTCOME_HEADERS
     )
     reader = csv.DictReader(io.StringIO(text, newline=""))
-    headers = tuple(reader.fieldnames or ())
+    headers = _normalize_headers(reader.fieldnames or ())
+    if len(set(headers)) != len(headers):
+        _add_error(
+            errors,
+            batch,
+            1,
+            "",
+            "DUPLICATE_HEADERS",
+            "CSV 表头存在重复字段",
+        )
+        return _finish_failed_with_audit(
+            batch,
+            user,
+            errors,
+            total_rows=0,
+            valid_rows=0,
+        )
+    reader.fieldnames = list(headers)
 
     forbidden = sorted(set(headers) & FORBIDDEN_FIELDS)
     if forbidden and import_type == DatasetBatch.ImportType.PROCESS:
@@ -301,6 +295,29 @@ def import_dataset(uploaded_file, import_type, user):
         result = ImportResult(batch, created=True)
         _audit_import(user, result, AuditEvent.Result.SUCCESS)
         return result
+
+
+def import_template_csv(import_type):
+    if import_type == DatasetBatch.ImportType.PROCESS:
+        headers = PROCESS_HEADER_LABELS
+    elif import_type in {
+        DatasetBatch.ImportType.HISTORICAL_OUTCOME,
+        DatasetBatch.ImportType.FOLLOW_UP,
+    }:
+        headers = OUTCOME_HEADER_LABELS
+    else:
+        raise ValueError(f"Unsupported import type: {import_type}")
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(headers)
+    return "\ufeff" + output.getvalue()
+
+
+def _normalize_headers(headers):
+    return tuple(
+        HEADER_ALIASES.get(str(header).strip(), str(header).strip())
+        for header in headers
+    )
 
 
 def _resolve_enrollment(row, user, errors, batch, row_number):
