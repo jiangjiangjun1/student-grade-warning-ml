@@ -10,6 +10,7 @@ class AuditEvent(models.Model):
         INTERVENTION = "INTERVENTION", "干预更新"
         FOLLOWUP = "FOLLOWUP", "期末回验"
         EXPORT = "EXPORT", "报表导出"
+        ACCOUNT = "ACCOUNT", "账号管理"
 
     class Result(models.TextChoices):
         SUCCESS = "SUCCESS", "成功"
