@@ -19,6 +19,8 @@
   {% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
   <div class="filter-field"><label for="warning-term">学期</label><select class="form-select" id="warning-term" name="term"><option value="">全部学期</option>{% for term in terms %}<option value="{{ term.pk }}" {% if request.GET.term == term.pk|stringformat:"s" %}selected{% endif %}>{{ term.code }}</option>{% endfor %}</select></div>
   <div class="filter-field"><label for="warning-offering">课程班</label><select class="form-select" id="warning-offering" name="offering"><option value="">全部课程班</option>{% for offering in offerings %}<option value="{{ offering.pk }}" {% if request.GET.offering == offering.pk|stringformat:"s" %}selected{% endif %}>{{ offering }}</option>{% endfor %}</select></div>
+  <div class="filter-field"><label for="warning-process-batch">过程数据批次</label><select class="form-select" id="warning-process-batch" name="process_batch"><option value="">全部过程批次</option>{% for batch in process_batches %}<option value="{{ batch.pk }}" {% if request.GET.process_batch == batch.pk|stringformat:"s" %}selected{% endif %}>#{{ batch.pk }} · {{ batch.original_filename }}</option>{% endfor %}</select></div>
+  <div class="filter-field"><label for="warning-prediction-run">预测批次</label><select class="form-select" id="warning-prediction-run" name="prediction_run"><option value="">全部预测批次</option>{% for run in prediction_runs %}<option value="{{ run.pk }}" {% if request.GET.prediction_run == run.pk|stringformat:"s" %}selected{% endif %}>#{{ run.pk }} · {{ run.request_key }}</option>{% endfor %}</select></div>
   <div class="filter-field"><label for="warning-risk">风险等级</label><select class="form-select" id="warning-risk" name="risk"><option value="">全部</option><option value="RED" {% if request.GET.risk == 'RED' %}selected{% endif %}>高风险</option><option value="YELLOW" {% if request.GET.risk == 'YELLOW' %}selected{% endif %}>中风险</option><option value="BLUE" {% if request.GET.risk == 'BLUE' %}selected{% endif %}>轻度关注</option><option value="INSUFFICIENT" {% if request.GET.risk == 'INSUFFICIENT' %}selected{% endif %}>数据不足</option><option value="NONE" {% if request.GET.risk == 'NONE' %}selected{% endif %}>无预警</option></select></div>
   <div class="filter-field"><label for="warning-status">处理状态</label><select class="form-select" id="warning-status" name="status"><option value="">全部</option><option value="UNHANDLED" {% if request.GET.status == 'UNHANDLED' %}selected{% endif %}>未确认</option><option value="PENDING" {% if request.GET.status == 'PENDING' %}selected{% endif %}>待处理</option><option value="IN_PROGRESS" {% if request.GET.status == 'IN_PROGRESS' %}selected{% endif %}>进行中</option><option value="COMPLETED" {% if request.GET.status == 'COMPLETED' %}selected{% endif %}>已完成</option><option value="FOLLOWED_UP" {% if request.GET.status == 'FOLLOWED_UP' %}selected{% endif %}>已回验</option></select></div>
   <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-funnel"></i> 筛选</button>
@@ -30,12 +32,13 @@
   <div class="panel-header"><div><h2 class="panel-title">学生预警清单 <span class="count-badge">{{ page_obj.paginator.count }}</span></h2></div></div>
   <div class="table-shell">
     <table class="data-table">
-      <thead><tr><th>学生信息</th><th>课程班</th><th>风险等级</th><th>预测概率</th><th>数据完整度</th><th>处理状态</th><th>操作</th></tr></thead>
+      <thead><tr><th>学生信息</th><th>课程班</th><th>来源批次</th><th>风险等级</th><th>预测概率</th><th>数据完整度</th><th>处理状态</th><th>操作</th></tr></thead>
       <tbody>
         {% for warning in warnings %}
           <tr>
             <td><div class="student-cell"><div class="student-avatar">{{ warning.enrollment.student.display_name|first_char }}</div><div><div class="student-name">{{ warning.enrollment.student.display_name }}</div><div class="student-id">#{{ warning.pk }} · {{ warning.enrollment.student.student_no }}</div></div></div></td>
             <td>{{ warning.run.snapshot.course_offering.course.name }} · {{ warning.run.snapshot.course_offering.class_code }}</td>
+            <td><div class="student-id">过程 #{{ warning.run.snapshot.batch_id }} · {{ warning.run.snapshot.batch.original_filename }}</div><div class="student-id">预测 #{{ warning.run_id }} · {{ warning.run.request_key }}</div></td>
             <td><span class="status-badge {{ warning.risk_level|risk_class }}">{{ warning.get_risk_level_display }}</span></td>
             <td><strong>{{ warning.probability|percent }}</strong></td>
             <td>{{ warning.feature_record.completeness|percent }}</td>
@@ -43,7 +46,7 @@
             <td><a class="btn btn-ghost btn-sm" href="{% url 'warning-detail' warning.pk %}">查看详情 <i class="bi bi-arrow-right"></i></a></td>
           </tr>
         {% empty %}
-          <tr><td class="table-empty" colspan="7">当前筛选范围内没有预警记录。</td></tr>
+          <tr><td class="table-empty" colspan="8">当前筛选范围内没有预警记录。</td></tr>
         {% endfor %}
       </tbody>
     </table>

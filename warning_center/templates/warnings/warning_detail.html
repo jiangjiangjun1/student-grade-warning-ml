@@ -19,6 +19,8 @@
       <div class="definition-list">
         <div><dt>课程班</dt><dd>{{ warning.run.snapshot.course_offering.course.name }} · {{ warning.run.snapshot.course_offering.class_code }}</dd></div>
         <div><dt>预测时点</dt><dd>第 {{ warning.run.snapshot.course_offering.cutoff_week }} 周末</dd></div>
+        <div><dt>过程数据批次</dt><dd>#{{ warning.run.snapshot.batch_id }} · {{ warning.run.snapshot.batch.original_filename }}</dd></div>
+        <div><dt>预测批次</dt><dd>#{{ warning.run_id }} · {{ warning.run.request_key }}</dd></div>
         <div><dt>模型 / 阈值</dt><dd>#{{ warning.model_version.pk }} {{ warning.model_version.get_algorithm_display }} / {{ warning.threshold_version.version }}</dd></div>
         <div><dt>特征完整度</dt><dd>{{ warning.feature_record.completeness|percent }}</dd></div>
       </div>

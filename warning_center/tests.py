@@ -276,3 +276,25 @@ class PredictionWorkflowTests(TestCase):
             response,
             reverse("intervention-detail", args=[case.pk]),
         )
+
+    def test_warning_list_filters_and_displays_both_batch_sources(self):
+        run = self.run_prediction(
+            snapshot=self.snapshot_a,
+            actor=self.teacher_a,
+            request_key="batch-source-filter",
+        ).run
+        self.client.force_login(self.teacher_a)
+
+        response = self.client.get(
+            reverse("warning-list"),
+            {
+                "process_batch": run.snapshot.batch_id,
+                "prediction_run": run.pk,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f"#{run.snapshot.batch_id}")
+        self.assertContains(response, run.snapshot.batch.original_filename)
+        self.assertContains(response, f"#{run.pk}")
+        self.assertContains(response, run.request_key)
