@@ -34,6 +34,13 @@ class LoginPageTests(TestCase):
         self.assertContains(response, 'type="password"')
         self.assertContains(response, "auth-experience")
 
+    def test_login_removes_secondary_brand_and_role_tabs(self):
+        response = self.client.get(reverse("login"))
+
+        self.assertNotContains(response, "Academic Risk Intelligence")
+        self.assertNotContains(response, "使用您的教师或教务账号继续")
+        self.assertNotContains(response, "auth-role-tabs")
+
     def test_dashboard_requires_authentication(self):
         response = self.client.get(reverse("teacher-dashboard"))
 

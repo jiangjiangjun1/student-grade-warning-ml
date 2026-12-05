@@ -419,6 +419,33 @@ class ImportPageTests(ImportTestCase):
         )
         self.assertEqual(batch.status, "VALIDATED")
 
+    def test_upload_page_uses_three_type_tabs_without_dropdown(self):
+        teacher = self.make_user("teacher-tabs", "TEACHER")
+        self.client.force_login(teacher)
+
+        response = self.client.get(reverse("import-upload"))
+
+        self.assertContains(response, "过程数据")
+        self.assertContains(response, "历史结果")
+        self.assertContains(response, "期末回验")
+        self.assertNotContains(response, '<select name="import_type"')
+        self.assertNotContains(response, "选择模板")
+
+    def test_import_tab_selects_followup_type(self):
+        teacher = self.make_user("teacher-followup-tab", "TEACHER")
+        self.client.force_login(teacher)
+
+        response = self.client.get(
+            reverse("import-upload"),
+            {"type": "FOLLOW_UP"},
+        )
+
+        self.assertEqual(response.context["selected_import_type"], "FOLLOW_UP")
+        self.assertContains(
+            response,
+            'name="import_type" value="FOLLOW_UP"',
+        )
+
     def test_upload_post_requires_csrf_token(self):
         teacher = self.make_user("csrf-teacher", "TEACHER")
         self.client.force_login(teacher)

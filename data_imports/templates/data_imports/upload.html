@@ -3,25 +3,23 @@
 {% block page_title %}数据导入{% endblock %}
 
 {% block content %}
-<section class="panel step-strip">
-  <div class="step complete"><span class="step-num"><i class="bi bi-check-lg"></i></span>选择模板</div>
-  <div class="step complete"><span class="step-num"><i class="bi bi-check-lg"></i></span>上传文件</div>
-  <div class="step"><span class="step-num">3</span>校验数据</div>
-  <div class="step"><span class="step-num">4</span>生成快照</div>
+<section class="panel" style="padding:16px 18px">
+  <div class="tab-row">
+    {% for value, label in import_type_tabs %}
+      <a class="tab-pill {% if selected_import_type == value %}active{% endif %}" href="?type={{ value }}">{{ label }}</a>
+    {% endfor %}
+  </div>
 </section>
 
 <section class="section-grid">
   <article class="panel">
     <div class="panel-header">
-      <div><h2 class="panel-title">上传过程数据</h2></div>
+      <div><h2 class="panel-title">上传{{ selected_import_label }}</h2></div>
     </div>
-    <div class="tab-row" style="margin-bottom:16px">
-      <a class="tab-pill" href="{% url 'import-template' 'PROCESS' %}">下载过程数据模板</a>
-      <a class="tab-pill" href="{% url 'import-template' 'HISTORICAL_OUTCOME' %}">历史结果模板</a>
-      <a class="tab-pill" href="{% url 'import-template' 'FOLLOW_UP' %}">期末回验模板</a>
-    </div>
+    <a class="btn btn-secondary btn-sm" href="{% url 'import-template' selected_import_type %}"><i class="bi bi-download"></i> 下载{{ selected_import_label }}模板</a>
     <form method="post" enctype="multipart/form-data" class="form-stack">
       {% csrf_token %}
+      {{ form.import_type }}
       {% if form.errors %}
         <div class="app-message error" role="alert">
           <strong>请检查上传内容。</strong>
@@ -29,10 +27,6 @@
           {% for field in form %}{% for error in field.errors %}<div>{{ field.label }}：{{ error }}</div>{% endfor %}{% endfor %}
         </div>
       {% endif %}
-      <div class="form-row">
-        <label for="{{ form.import_type.id_for_label }}">{{ form.import_type.label }}</label>
-        {{ form.import_type }}
-      </div>
       <label class="drop-zone" for="{{ form.file.id_for_label }}">
         <div>
           <i class="bi bi-cloud-arrow-up"></i>

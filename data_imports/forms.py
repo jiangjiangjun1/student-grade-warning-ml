@@ -5,9 +5,8 @@ from .models import DatasetBatch
 
 class DatasetImportForm(forms.Form):
     import_type = forms.ChoiceField(
-        label="导入类型",
         choices=DatasetBatch.ImportType.choices,
-        widget=forms.Select(attrs={"class": "form-select"}),
+        widget=forms.HiddenInput,
     )
     file = forms.FileField(
         label="CSV 文件",
