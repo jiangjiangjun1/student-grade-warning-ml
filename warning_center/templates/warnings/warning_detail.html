@@ -26,10 +26,14 @@
     <div style="text-align:center;display:flex;flex-direction:column;justify-content:center">
       <div class="probability-label" style="color:var(--muted);font-size:10px">不及格概率</div>
       <div style="color:{{ warning.probability|yesno:'#e5484d,#64748b' }};font-size:46px;font-weight:800;line-height:1.1">{{ warning.probability|percent }}</div>
-      <form method="post" action="{% url 'intervention-acknowledge' warning.pk %}" style="margin-top:18px">
-        {% csrf_token %}
-        <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle"></i> 确认并开始干预</button>
-      </form>
+      {% if intervention %}
+        <a class="btn btn-primary" style="margin-top:18px" href="{% url 'intervention-detail' intervention.pk %}"><i class="bi bi-arrow-right"></i> 查看干预详情</a>
+      {% else %}
+        <form method="post" action="{% url 'intervention-acknowledge' warning.pk %}" style="margin-top:18px">
+          {% csrf_token %}
+          <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle"></i> 确认并开始干预</button>
+        </form>
+      {% endif %}
     </div>
   </div>
 </section>
@@ -63,8 +67,27 @@
 
 <section class="section-grid">
   <article class="panel">
-    <div class="panel-header"><div><h2 class="panel-title">干预记录</h2></div><a class="btn btn-primary btn-sm" href="{% url 'intervention-list' %}">查看干预</a></div>
-    <div class="empty-state" style="padding:28px"><i class="bi bi-clipboard2-check"></i><div>暂无干预记录</div></div>
+    <div class="panel-header"><div><h2 class="panel-title">干预案例{% if intervention %} #{{ intervention.pk }}{% endif %}</h2></div>{% if intervention %}<a class="btn btn-primary btn-sm" href="{% url 'intervention-detail' intervention.pk %}">干预详情</a>{% endif %}</div>
+    {% if intervention %}
+      <div class="definition-list">
+        <div><dt>当前状态</dt><dd><span class="status-badge {{ intervention.status|status_class }}">{{ intervention.get_status_display }}</span></dd></div>
+        <div><dt>负责人</dt><dd>{{ intervention.owner|person_name }}</dd></div>
+        <div><dt>措施摘要</dt><dd>{{ intervention.measure_summary|default:"—" }}</dd></div>
+      </div>
+      <ol class="timeline" style="margin-top:22px">
+        {% for update in intervention_updates %}
+          <li class="timeline-item">
+            <span class="timeline-time">{{ update.created_at|date:"m-d H:i" }}</span>
+            <span class="timeline-dot" style="--dot:{% if update.to_status == 'CANCELLED' %}var(--red){% elif update.to_status == 'IN_PROGRESS' %}var(--amber){% else %}var(--primary){% endif %}"></span>
+            <div><div class="timeline-title">{{ update.get_action_display }} · {{ update.to_status|status_label }}</div><div class="timeline-copy">{{ update.actor|person_name }}{% if update.measure_summary %}：{{ update.measure_summary }}{% endif %}{% if update.progress %}；{{ update.progress }}{% endif %}{% if update.reason %}；原因：{{ update.reason }}{% endif %}</div></div>
+          </li>
+        {% empty %}
+          <li class="help-text">暂无更新记录。</li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <div class="empty-state" style="padding:28px"><i class="bi bi-clipboard2-check"></i><div>暂无干预记录</div></div>
+    {% endif %}
   </article>
   <article class="panel">
     <div class="panel-header"><div><h2 class="panel-title">下一步建议</h2></div></div>

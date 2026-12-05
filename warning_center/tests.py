@@ -252,3 +252,27 @@ class PredictionWorkflowTests(TestCase):
         if page_obj.paginator.num_pages > 1:
             second_page = self.client.get(reverse("warning-list"), {"page": 2})
             self.assertEqual(second_page.context["page_obj"].number, 2)
+
+    def test_warning_detail_shows_intervention_and_history(self):
+        from interventions.services import acknowledge_warning
+
+        run = self.run_prediction(
+            snapshot=self.snapshot_a,
+            actor=self.teacher_a,
+            request_key="warning-intervention-detail",
+        ).run
+        warning = run.records.exclude(risk_level="NONE").first()
+        self.assertIsNotNone(warning)
+        case = acknowledge_warning(warning.pk, self.teacher_a).case
+        self.client.force_login(self.teacher_a)
+
+        response = self.client.get(
+            reverse("warning-detail", args=[warning.pk])
+        )
+
+        self.assertContains(response, "干预案例")
+        self.assertContains(response, "已确认预警")
+        self.assertContains(
+            response,
+            reverse("intervention-detail", args=[case.pk]),
+        )

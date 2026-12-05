@@ -4,8 +4,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from .models import InterventionCase
 from .services import (
+    ACTION_LABELS,
+    STATUS_FLOW,
     InterventionError,
     acknowledge_warning,
+    allowed_transition_targets,
     record_intervention,
 )
 
@@ -52,10 +55,36 @@ def intervention_detail(request, pk):
             return redirect("intervention-detail", pk=case.pk)
         except InterventionError as exc:
             messages.error(request, str(exc))
+    status_steps = [
+        {
+            "value": status,
+            "label": InterventionCase.Status(status).label,
+        }
+        for status in STATUS_FLOW
+    ]
+    current_step = (
+        STATUS_FLOW.index(case.status) + 1
+        if case.status in STATUS_FLOW
+        else 0
+    )
+    action_options = [
+        {
+            "target": target,
+            "label": ACTION_LABELS[target],
+            "is_cancel": target == InterventionCase.Status.CANCELLED,
+        }
+        for target in allowed_transition_targets(case.status)
+    ]
     return render(
         request,
         "interventions/intervention_detail.html",
-        {"case": case, "updates": case.updates.select_related("actor")},
+        {
+            "case": case,
+            "updates": case.updates.select_related("actor"),
+            "status_steps": status_steps,
+            "current_step": current_step,
+            "action_options": action_options,
+        },
     )
 
 

@@ -3,6 +3,29 @@
 {% block title %}干预详情 | 学业预警中心{% endblock %}
 {% block page_title %}干预案例 #{{ case.pk }}{% endblock %}
 {% block content %}
+<section class="panel">
+  <ol class="workflow-steps">
+    {% for step in status_steps %}
+      <li class="workflow-step {% if forloop.counter < current_step %}complete{% elif forloop.counter == current_step %}current{% endif %}">
+        <span>{{ forloop.counter }}</span>
+        <strong>{{ step.label }}</strong>
+      </li>
+    {% endfor %}
+  </ol>
+  <div class="workflow-hint">
+    {% if case.status == "COMPLETED" %}
+      已完成干预需要由期末回验自动推进为已回验。
+    {% elif case.status == "FOLLOWED_UP" %}
+      该案例已完成期末回验，状态流程结束。
+    {% elif case.status == "CANCELLED" %}
+      该案例已取消，状态流程结束。
+    {% else %}
+      当前可执行操作：{% for action in action_options %}{{ action.label }}{% if not forloop.last %}、{% endif %}{% endfor %}
+      <div>已完成干预需要由期末回验自动推进为已回验。</div>
+    {% endif %}
+  </div>
+</section>
+
 <section class="detail-grid">
   <div class="detail-main">
     <article class="panel">
@@ -10,24 +33,37 @@
         <div>
           <div class="student-cell"><div class="profile-avatar">{{ case.prediction.enrollment.student.display_name|first_char }}</div><div><h2 class="panel-title" style="font-size:22px">{{ case.prediction.enrollment.student.display_name }}</h2><div class="student-id">{{ case.prediction.enrollment.student.student_no }}</div></div></div>
           <div class="definition-list" style="margin-top:22px">
-            <div><dt>课程班</dt><dd>{{ case.prediction.run.snapshot.course_offering }}</dd></div>
+            <div><dt>课程班</dt><dd>{{ case.prediction.run.snapshot.course_offering|offering_label }}</dd></div>
             <div><dt>预警等级</dt><dd><span class="status-badge {{ case.prediction.risk_level|risk_class }}">{{ case.prediction.get_risk_level_display }}</span></dd></div>
             <div><dt>当前状态</dt><dd><span class="status-badge {{ case.status|status_class }}">{{ case.get_status_display }}</span></dd></div>
-            <div><dt>负责人</dt><dd>{{ case.owner.get_username }}</dd></div>
+            <div><dt>负责人</dt><dd>{{ case.owner|person_name }}</dd></div>
             <div><dt>措施摘要</dt><dd>{{ case.measure_summary|default:"—" }}</dd></div>
           </div>
         </div>
         <div>
-          <h2 class="panel-title" style="margin-bottom:14px">更新干预</h2>
-          <form method="post" class="form-stack">
-            {% csrf_token %}
-            <div class="form-row"><label for="intervention-target-status">目标状态</label><select class="form-select" id="intervention-target-status" name="target_status"><option value="IN_PROGRESS">开始干预</option><option value="COMPLETED">完成干预</option><option value="CANCELLED">取消干预</option></select></div>
-            <div class="form-row"><label for="intervention-summary">措施摘要</label><textarea class="form-textarea" id="intervention-summary" name="measure_summary"></textarea></div>
-            <div class="form-row"><label for="intervention-progress">进度说明</label><textarea class="form-textarea" id="intervention-progress" name="progress"></textarea></div>
-            <div class="form-row"><label for="intervention-review-date">计划复查日期</label><input class="form-input" id="intervention-review-date" type="date" name="planned_review_date"></div>
-            <div class="form-row"><label for="intervention-reason">取消或变更原因</label><textarea class="form-textarea" id="intervention-reason" name="reason"></textarea></div>
-            <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle"></i> 保存干预记录</button>
-          </form>
+          <h2 class="panel-title" style="margin-bottom:14px">当前操作</h2>
+          {% for action in action_options %}
+            <details class="transition-action" {% if forloop.first %}open{% endif %}>
+              <summary>{{ action.label }}</summary>
+              <form method="post" class="form-stack">
+                {% csrf_token %}
+                <input type="hidden" name="target_status" value="{{ action.target }}">
+                {% if action.is_cancel %}
+                  <div class="form-row"><label for="intervention-reason-{{ action.target }}">取消原因</label><textarea class="form-textarea" id="intervention-reason-{{ action.target }}" name="reason" required></textarea></div>
+                {% else %}
+                  <div class="form-row"><label for="intervention-summary-{{ action.target }}">措施摘要</label><textarea class="form-textarea" id="intervention-summary-{{ action.target }}" name="measure_summary" required>{{ case.measure_summary }}</textarea></div>
+                  <div class="form-row"><label for="intervention-progress-{{ action.target }}">进度说明</label><textarea class="form-textarea" id="intervention-progress-{{ action.target }}" name="progress"></textarea></div>
+                  <div class="form-row"><label for="intervention-review-date-{{ action.target }}">计划复查日期</label><input class="form-input" id="intervention-review-date-{{ action.target }}" type="date" name="planned_review_date" value="{{ case.planned_review_date|date:'Y-m-d' }}"></div>
+                {% endif %}
+                <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle"></i> {{ action.label }}</button>
+              </form>
+            </details>
+          {% empty %}
+            <div class="empty-state workflow-terminal">
+              <i class="bi bi-check2-circle"></i>
+              <div>{{ case.get_status_display }}</div>
+            </div>
+          {% endfor %}
         </div>
       </div>
     </article>
@@ -37,7 +73,7 @@
       <div class="panel-header"><div><h2 class="panel-title">历史记录 <span class="count-badge">{{ updates|length }}</span></h2></div></div>
       <ol class="timeline">
         {% for update in updates %}
-          <li class="timeline-item"><span class="timeline-time">{{ update.created_at|time:"H:i" }}</span><span class="timeline-dot" style="--dot:{% if update.to_status == 'CANCELLED' %}var(--red){% elif update.to_status == 'IN_PROGRESS' %}var(--amber){% else %}var(--primary){% endif %}"></span><div><div class="timeline-title">{{ update.get_action_display }} · {{ update.to_status }}</div><div class="timeline-copy">{{ update.actor.get_username }}{% if update.measure_summary %}：{{ update.measure_summary }}{% endif %}{% if update.reason %}；原因：{{ update.reason }}{% endif %}</div></div></li>
+          <li class="timeline-item"><span class="timeline-time">{{ update.created_at|time:"H:i" }}</span><span class="timeline-dot" style="--dot:{% if update.to_status == 'CANCELLED' %}var(--red){% elif update.to_status == 'IN_PROGRESS' %}var(--amber){% else %}var(--primary){% endif %}"></span><div><div class="timeline-title">{{ update.get_action_display }} · {{ update.to_status|status_label }}</div><div class="timeline-copy">{{ update.actor|person_name }}{% if update.measure_summary %}：{{ update.measure_summary }}{% endif %}{% if update.reason %}；原因：{{ update.reason }}{% endif %}</div></div></li>
         {% empty %}<li class="help-text">暂无更新记录。</li>{% endfor %}
       </ol>
     </article>

@@ -303,3 +303,24 @@ class InterventionWorkflowTests(TestCase):
 
         self.assertNotContains(pending, f"#{case.pk}")
         self.assertContains(in_progress, f"#{case.pk}")
+
+    def test_in_progress_detail_shows_only_allowed_next_actions(self):
+        from interventions.services import record_intervention
+
+        case = self.acknowledge().case
+        record_intervention(
+            case.pk,
+            self.teacher_a,
+            target_status="IN_PROGRESS",
+            measure_summary="安排课后辅导",
+        )
+        self.client.force_login(self.teacher_a)
+
+        response = self.client.get(
+            reverse("intervention-detail", args=[case.pk])
+        )
+
+        self.assertContains(response, "完成干预")
+        self.assertContains(response, "取消干预")
+        self.assertNotContains(response, "开始干预")
+        self.assertContains(response, "已完成干预需要由期末回验自动推进")

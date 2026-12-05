@@ -6,6 +6,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, render
 
 from academics.models import CourseOffering, Term
+from interventions.models import InterventionCase
 
 from .models import PredictionRecord, PredictionRun
 
@@ -102,6 +103,17 @@ def warning_detail(request, pk):
         ),
         pk=pk,
     )
+    intervention = (
+        InterventionCase.objects.visible_to(request.user)
+        .filter(prediction=warning)
+        .select_related("owner")
+        .first()
+    )
+    intervention_updates = (
+        intervention.updates.select_related("actor")
+        if intervention
+        else []
+    )
     top_factors = [dict(factor) for factor in warning.top_factors]
     max_contribution = max(
         (abs(float(factor.get("contribution", 0))) for factor in top_factors),
@@ -128,6 +140,8 @@ def warning_detail(request, pk):
             "warning": warning,
             "top_factors": top_factors,
             "feature_summary": feature_summary,
+            "intervention": intervention,
+            "intervention_updates": intervention_updates,
         },
     )
 

@@ -103,6 +103,17 @@ def offering_label(offering):
 
 
 @register.filter
+def status_label(value):
+    return {
+        "PENDING": "待处理",
+        "IN_PROGRESS": "进行中",
+        "COMPLETED": "已完成",
+        "FOLLOWED_UP": "已回验",
+        "CANCELLED": "已取消",
+    }.get(value, value)
+
+
+@register.filter
 def direction_label(value):
     return {
         "increase": "增加风险",

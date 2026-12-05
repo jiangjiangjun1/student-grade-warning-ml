@@ -9,6 +9,33 @@ from warning_center.models import PredictionRecord
 
 from .models import InterventionCase, InterventionUpdate
 
+STATUS_FLOW = (
+    InterventionCase.Status.PENDING,
+    InterventionCase.Status.IN_PROGRESS,
+    InterventionCase.Status.COMPLETED,
+    InterventionCase.Status.FOLLOWED_UP,
+)
+
+ALLOWED_TRANSITIONS = {
+    InterventionCase.Status.PENDING: (
+        InterventionCase.Status.IN_PROGRESS,
+        InterventionCase.Status.CANCELLED,
+    ),
+    InterventionCase.Status.IN_PROGRESS: (
+        InterventionCase.Status.COMPLETED,
+        InterventionCase.Status.CANCELLED,
+    ),
+    InterventionCase.Status.COMPLETED: (),
+    InterventionCase.Status.FOLLOWED_UP: (),
+    InterventionCase.Status.CANCELLED: (),
+}
+
+ACTION_LABELS = {
+    InterventionCase.Status.IN_PROGRESS: "开始干预",
+    InterventionCase.Status.COMPLETED: "完成干预",
+    InterventionCase.Status.CANCELLED: "取消干预",
+}
+
 
 class InterventionError(Exception):
     pass
@@ -24,6 +51,10 @@ class InvalidInterventionTransition(InterventionError):
 
 class InterventionValidationError(InterventionError):
     pass
+
+
+def allowed_transition_targets(current_status):
+    return ALLOWED_TRANSITIONS.get(current_status, ())
 
 
 @dataclass(frozen=True)
@@ -88,20 +119,7 @@ def record_intervention(
     } and not measure_summary.strip():
         raise InterventionValidationError("必须填写干预措施")
 
-    allowed_transitions = {
-        InterventionCase.Status.PENDING: {
-            InterventionCase.Status.IN_PROGRESS,
-            InterventionCase.Status.CANCELLED,
-        },
-        InterventionCase.Status.IN_PROGRESS: {
-            InterventionCase.Status.COMPLETED,
-            InterventionCase.Status.CANCELLED,
-        },
-        InterventionCase.Status.COMPLETED: set(),
-        InterventionCase.Status.FOLLOWED_UP: set(),
-        InterventionCase.Status.CANCELLED: set(),
-    }
-    if target_status not in allowed_transitions[case.status]:
+    if target_status not in allowed_transition_targets(case.status):
         raise InvalidInterventionTransition(
             f"不允许从 {case.status} 转为 {target_status}"
         )
