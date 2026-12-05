@@ -187,6 +187,104 @@ class ProcessImportTests(ImportTestCase):
         self.assertEqual(result.batch.status, "VALIDATED")
         self.assertEqual(result.batch.valid_rows, 1)
 
+    def test_process_import_accepts_matching_student_name(self):
+        from data_imports.labels import PROCESS_HEADER_LABELS
+        from data_imports.services import import_dataset
+
+        teacher = self.make_user("teacher-name-match", "TEACHER")
+        offering = self.make_enrollment(teacher, "S0001")
+        row = process_row("S0001", offering.pk)
+        chinese_row = {
+            label: row[field]
+            for field, label in zip(PROCESS_HEADERS, PROCESS_HEADER_LABELS)
+        }
+        headers = [
+            PROCESS_HEADER_LABELS[0],
+            "姓名",
+            *PROCESS_HEADER_LABELS[1:],
+        ]
+        chinese_row["姓名"] = "学生S0001"
+
+        result = import_dataset(
+            csv_upload(headers, [chinese_row], name="named-process.csv"),
+            "PROCESS",
+            teacher,
+        )
+
+        self.assertEqual(result.batch.status, "VALIDATED")
+        self.assertEqual(result.batch.valid_rows, 1)
+        self.assertNotIn(
+            "student_name",
+            {
+                field.name
+                for field in result.batch.process_records.model._meta.fields
+            },
+        )
+
+    def test_named_process_template_requires_student_name(self):
+        from data_imports.labels import PROCESS_HEADER_LABELS
+        from data_imports.services import import_dataset
+
+        teacher = self.make_user("teacher-name-required", "TEACHER")
+        offering = self.make_enrollment(teacher, "S0001")
+        row = process_row("S0001", offering.pk)
+        chinese_row = {
+            label: row[field]
+            for field, label in zip(PROCESS_HEADERS, PROCESS_HEADER_LABELS)
+        }
+        chinese_row["姓名"] = ""
+
+        result = import_dataset(
+            csv_upload(
+                [
+                    PROCESS_HEADER_LABELS[0],
+                    "姓名",
+                    *PROCESS_HEADER_LABELS[1:],
+                ],
+                [chinese_row],
+                name="missing-name.csv",
+            ),
+            "PROCESS",
+            teacher,
+        )
+
+        self.assertEqual(result.batch.status, "VALIDATION_FAILED")
+        error = result.batch.errors.get()
+        self.assertEqual(error.field_name, "student_name")
+        self.assertEqual(error.error_code, "STUDENT_NAME_REQUIRED")
+
+    def test_named_process_template_rejects_mismatched_student_name(self):
+        from data_imports.labels import PROCESS_HEADER_LABELS
+        from data_imports.services import import_dataset
+
+        teacher = self.make_user("teacher-name-mismatch", "TEACHER")
+        offering = self.make_enrollment(teacher, "S0001")
+        row = process_row("S0001", offering.pk)
+        chinese_row = {
+            label: row[field]
+            for field, label in zip(PROCESS_HEADERS, PROCESS_HEADER_LABELS)
+        }
+        chinese_row["姓名"] = "其他学生"
+
+        result = import_dataset(
+            csv_upload(
+                [
+                    PROCESS_HEADER_LABELS[0],
+                    "姓名",
+                    *PROCESS_HEADER_LABELS[1:],
+                ],
+                [chinese_row],
+                name="mismatched-name.csv",
+            ),
+            "PROCESS",
+            teacher,
+        )
+
+        self.assertEqual(result.batch.status, "VALIDATION_FAILED")
+        error = result.batch.errors.get()
+        self.assertEqual(error.field_name, "student_name")
+        self.assertEqual(error.error_code, "STUDENT_NAME_MISMATCH")
+
     def test_invalid_score_rejects_batch_with_row_level_error(self):
         from data_imports.services import import_dataset
 
@@ -372,6 +470,32 @@ class ProcessImportTests(ImportTestCase):
         self.assertEqual(result.batch.status, "VALIDATED")
         self.assertEqual(result.batch.followup_results.count(), 1)
 
+    def test_named_followup_template_validates_student_name(self):
+        from data_imports.services import import_dataset
+
+        teacher = self.make_user("teacher-followup-name", "TEACHER")
+        offering = self.make_enrollment(teacher, "S0001")
+        row = {
+            "学号": "S0001",
+            "姓名": "学生S0001",
+            "课程班ID": str(offering.pk),
+            "期末总评成绩": "58",
+            "成绩发布时间": "2026-12-21T09:00:00+08:00",
+        }
+
+        result = import_dataset(
+            csv_upload(
+                ["学号", "姓名", "课程班ID", "期末总评成绩", "成绩发布时间"],
+                [row],
+                name="named-followup.csv",
+            ),
+            "FOLLOW_UP",
+            teacher,
+        )
+
+        self.assertEqual(result.batch.status, "VALIDATED")
+        self.assertEqual(result.batch.followup_results.count(), 1)
+
     def test_discussion_posts_are_not_limited_by_calendar_days(self):
         from data_imports.services import import_dataset
 
@@ -509,6 +633,7 @@ class ImportPageTests(ImportTestCase):
             ",".join(
                 (
                     "学号",
+                    "姓名",
                     "课程班ID",
                     "数据截止周次",
                     "数据更新时间",
