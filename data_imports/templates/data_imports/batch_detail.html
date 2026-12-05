@@ -9,9 +9,9 @@
     <span class="status-badge {{ batch.status|status_class }}">{{ batch.get_status_display }}</span>
   </div>
   <div class="metric-grid" style="grid-template-columns:repeat(3,1fr)">
-    <article class="metric-card" style="--accent:var(--primary)"><div class="metric-label">总记录数</div><div class="metric-value">{{ batch.total_rows }}</div></article>
-    <article class="metric-card" style="--accent:var(--green)"><div class="metric-label">有效记录</div><div class="metric-value">{{ batch.valid_rows }}</div></article>
-    <article class="metric-card" style="--accent:var(--red)"><div class="metric-label">异常记录</div><div class="metric-value">{{ batch.invalid_rows }}</div></article>
+    <article class="metric-card" style="--accent:var(--primary)"><div class="metric-label">文件总行数</div><div class="metric-value">{{ batch.total_rows }}</div></article>
+    <article class="metric-card" style="--accent:var(--green)"><div class="metric-label">有效行数</div><div class="metric-value">{{ batch.valid_rows }}</div></article>
+    <article class="metric-card" style="--accent:var(--red)"><div class="metric-label">错误行数</div><div class="metric-value">{{ batch.invalid_rows }}</div></article>
   </div>
   <div class="definition-list" style="margin-top:24px">
     <div><dt>文件 SHA-256</dt><dd>{{ batch.file_sha256 }}</dd></div>
@@ -20,17 +20,20 @@
 </section>
 <section class="panel">
   <div class="panel-header"><div><h2 class="panel-title">校验明细</h2></div></div>
-  <div class="table-shell">
-    <table class="data-table">
-      <thead><tr><th>行号</th><th>字段</th><th>错误码</th><th>说明</th></tr></thead>
-      <tbody>
-        {% for error in errors %}
-          <tr><td>{{ error.row_number }}</td><td>{{ error.field_name|import_field_label }}</td><td><span class="status-badge status-failed">{{ error.error_code }}</span></td><td>{{ error.message }}</td></tr>
-        {% empty %}
-          <tr><td class="table-empty" colspan="4">无校验错误。</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  <details class="transition-action error-details">
+    <summary>查看错误明细（{{ batch.invalid_rows }} 行）</summary>
+    <div class="table-shell">
+      <table class="data-table">
+        <thead><tr><th>错误行号</th><th>字段</th><th>错误原因</th></tr></thead>
+        <tbody>
+          {% for error in errors %}
+            <tr><td>第 {{ error.row_number }} 行</td><td>{{ error.field_name|import_field_label }}</td><td>{{ error.message }}</td></tr>
+          {% empty %}
+            <tr><td class="table-empty" colspan="3">无校验错误。</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
 </section>
 {% endblock %}

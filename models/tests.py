@@ -109,6 +109,39 @@ class SyntheticDataTests(MachineLearningTestCase):
         with self.assertRaises(CommandError):
             call_command("seed_demo_data", "--reset", verbosity=0)
 
+    def test_generated_batches_store_real_row_counts(self):
+        from models.synthetic import generate_synthetic_dataset
+
+        generate_synthetic_dataset(
+            actor=self.make_actor(),
+            seed=27,
+            student_count=60,
+            offering_count=6,
+            record_count=120,
+        )
+
+        DatasetBatch = apps.get_model("data_imports", "DatasetBatch")
+        process_batches = DatasetBatch.objects.filter(
+            import_type="PROCESS"
+        )
+        outcome_batch = DatasetBatch.objects.get(
+            import_type="HISTORICAL_OUTCOME"
+        )
+        self.assertEqual(
+            sum(process_batches.values_list("total_rows", flat=True)),
+            120,
+        )
+        self.assertEqual(
+            sum(process_batches.values_list("valid_rows", flat=True)),
+            120,
+        )
+        self.assertFalse(
+            process_batches.exclude(invalid_rows=0).exists()
+        )
+        self.assertEqual(outcome_batch.total_rows, 120)
+        self.assertEqual(outcome_batch.valid_rows, 120)
+        self.assertEqual(outcome_batch.invalid_rows, 0)
+
 
 class ModelTrainingTests(MachineLearningTestCase):
     @classmethod
