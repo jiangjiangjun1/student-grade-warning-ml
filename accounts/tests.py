@@ -447,6 +447,19 @@ class TeacherAccountLifecycleTests(TestCase):
         self.assertContains(deleted, "lifecycle-teacher")
         self.assertContains(deleted, "已删除")
 
+    def test_account_filter_keeps_total_user_metric(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse("admin-management"),
+            {"account_status": "deleted"},
+        )
+
+        self.assertEqual(
+            response.context["user_total"],
+            get_user_model().objects.count(),
+        )
+
     def test_admin_can_delete_and_restore_from_management_actions(self):
         self.client.force_login(self.admin)
 

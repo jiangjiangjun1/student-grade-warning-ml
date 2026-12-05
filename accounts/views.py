@@ -175,6 +175,7 @@ def management_dashboard(request):
                 )
             return redirect("admin-management")
     account_status = request.GET.get("account_status", "current")
+    user_total = get_user_model().objects.count()
     users = get_user_model().objects.select_related("profile")
     if account_status == "active":
         users = users.filter(
@@ -199,6 +200,7 @@ def management_dashboard(request):
         "accounts/management.html",
         {
             "users": users,
+            "user_total": user_total,
             "form": form,
             "account_status": account_status,
             "terms": Term.objects.order_by("-start_date"),
