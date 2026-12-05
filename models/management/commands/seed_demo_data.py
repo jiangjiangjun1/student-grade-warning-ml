@@ -135,6 +135,25 @@ class Command(BaseCommand):
             )
         if len(warnings) > 1:
             acknowledge_warning(warnings[1].pk, teacher)
+        if len(warnings) > 2:
+            completed_case = acknowledge_warning(
+                warnings[2].pk,
+                teacher,
+            ).case
+            record_intervention(
+                completed_case.pk,
+                teacher,
+                target_status="IN_PROGRESS",
+                measure_summary="安排阶段辅导并跟踪作业",
+                progress="已完成第一次辅导",
+            )
+            record_intervention(
+                completed_case.pk,
+                teacher,
+                target_status="COMPLETED",
+                measure_summary="完成阶段辅导和作业检查",
+                progress="学生作业完成率已回升",
+            )
 
         followup_batch = DatasetBatch.objects.create(
             import_type=DatasetBatch.ImportType.FOLLOW_UP,

@@ -6,6 +6,8 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, render
 
 from academics.models import CourseOffering, Term
+from data_imports.models import DatasetBatch
+from interventions.models import InterventionCase
 
 from .models import PredictionRecord, PredictionRun
 
@@ -28,6 +30,7 @@ def warning_list(request):
         "enrollment__student",
         "run__snapshot__course_offering__course",
         "run__snapshot__course_offering__term",
+        "run__snapshot__batch",
         "feature_record",
         "intervention",
     )
@@ -44,6 +47,14 @@ def warning_list(request):
         warnings = warnings.filter(
             run__snapshot__course_offering__term_id=term_id
         )
+    process_batch_id = request.GET.get("process_batch")
+    if process_batch_id:
+        warnings = warnings.filter(
+            run__snapshot__batch_id=process_batch_id
+        )
+    prediction_run_id = request.GET.get("prediction_run")
+    if prediction_run_id:
+        warnings = warnings.filter(run_id=prediction_run_id)
     handling_status = request.GET.get("status")
     if handling_status == "UNHANDLED":
         warnings = warnings.filter(intervention__isnull=True)
@@ -73,6 +84,16 @@ def warning_list(request):
     query_params = request.GET.copy()
     query_params.pop("page", None)
     visible_offerings = CourseOffering.objects.visible_to(request.user)
+    source_batch_ids = base_warnings.values_list(
+        "run__snapshot__batch_id",
+        flat=True,
+    ).distinct()
+    process_batches = DatasetBatch.objects.filter(
+        pk__in=source_batch_ids
+    ).order_by("-created_at")
+    prediction_runs = PredictionRun.objects.visible_to(
+        request.user
+    ).select_related("snapshot__batch")
     return render(
         request,
         "warnings/warning_list.html",
@@ -86,6 +107,8 @@ def warning_list(request):
                 offerings__in=visible_offerings
             ).distinct(),
             "offerings": visible_offerings,
+            "process_batches": process_batches,
+            "prediction_runs": prediction_runs,
         },
     )
 
@@ -97,10 +120,22 @@ def warning_detail(request, pk):
             "enrollment__student",
             "run__snapshot__course_offering__course",
             "run__snapshot__course_offering__term",
+            "run__snapshot__batch",
             "model_version",
             "threshold_version",
         ),
         pk=pk,
+    )
+    intervention = (
+        InterventionCase.objects.visible_to(request.user)
+        .filter(prediction=warning)
+        .select_related("owner")
+        .first()
+    )
+    intervention_updates = (
+        intervention.updates.select_related("actor")
+        if intervention
+        else []
     )
     top_factors = [dict(factor) for factor in warning.top_factors]
     max_contribution = max(
@@ -128,6 +163,8 @@ def warning_detail(request, pk):
             "warning": warning,
             "top_factors": top_factors,
             "feature_summary": feature_summary,
+            "intervention": intervention,
+            "intervention_updates": intervention_updates,
         },
     )
 

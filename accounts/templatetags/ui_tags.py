@@ -1,5 +1,6 @@
 from django import template
 
+from academics.presentation import offering_display_label, user_display_name
 from data_imports.labels import FIELD_LABELS
 
 register = template.Library()
@@ -89,6 +90,27 @@ def import_field_label(value):
     if not value:
         return "整行"
     return FIELD_LABELS.get(value, value)
+
+
+@register.filter
+def person_name(user):
+    return user_display_name(user)
+
+
+@register.filter
+def offering_label(offering):
+    return offering_display_label(offering)
+
+
+@register.filter
+def status_label(value):
+    return {
+        "PENDING": "待处理",
+        "IN_PROGRESS": "进行中",
+        "COMPLETED": "已完成",
+        "FOLLOWED_UP": "已回验",
+        "CANCELLED": "已取消",
+    }.get(value, value)
 
 
 @register.filter

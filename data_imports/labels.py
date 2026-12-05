@@ -58,15 +58,27 @@ OUTCOME_HEADER_LABELS = (
     "成绩发布时间",
 )
 
+PROCESS_TEMPLATE_HEADERS = (
+    PROCESS_HEADER_LABELS[0],
+    "姓名",
+    *PROCESS_HEADER_LABELS[1:],
+)
+
+OUTCOME_TEMPLATE_HEADERS = (
+    OUTCOME_HEADER_LABELS[0],
+    "姓名",
+    *OUTCOME_HEADER_LABELS[1:],
+)
+
 FIELD_LABELS = {
     **dict(zip(PROCESS_HEADERS, PROCESS_HEADER_LABELS)),
     **dict(zip(OUTCOME_HEADERS, OUTCOME_HEADER_LABELS)),
+    "student_name": "姓名",
 }
 
 HEADER_ALIASES = {
     **{field: field for field in FIELD_LABELS},
     **{label: field for field, label in FIELD_LABELS.items()},
-    "姓名": "name",
     "性别": "gender",
     "民族": "ethnicity",
     "家庭收入": "family_income",

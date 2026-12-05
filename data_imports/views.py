@@ -13,9 +13,17 @@ from .services import (
 
 @login_required
 def upload_dataset(request):
+    selected_import_type = (
+        request.POST.get("import_type")
+        or request.GET.get("type")
+        or DatasetBatch.ImportType.PROCESS
+    )
+    if selected_import_type not in DatasetBatch.ImportType.values:
+        selected_import_type = DatasetBatch.ImportType.PROCESS
     form = DatasetImportForm(
         request.POST or None,
         request.FILES or None,
+        initial={"import_type": selected_import_type},
     )
     if request.method == "POST" and form.is_valid():
         result = import_dataset(
@@ -30,7 +38,31 @@ def upload_dataset(request):
         else:
             messages.error(request, "文件校验失败，请查看错误明细。")
         return redirect("import-batch-detail", pk=result.batch.pk)
-    return render(request, "data_imports/upload.html", {"form": form})
+    return render(
+        request,
+        "data_imports/upload.html",
+        {
+            "form": form,
+            "selected_import_type": selected_import_type,
+            "selected_import_label": DatasetBatch.ImportType(
+                selected_import_type
+            ).label,
+            "import_type_tabs": (
+                (
+                    DatasetBatch.ImportType.PROCESS,
+                    DatasetBatch.ImportType.PROCESS.label,
+                ),
+                (
+                    DatasetBatch.ImportType.HISTORICAL_OUTCOME,
+                    DatasetBatch.ImportType.HISTORICAL_OUTCOME.label,
+                ),
+                (
+                    DatasetBatch.ImportType.FOLLOW_UP,
+                    DatasetBatch.ImportType.FOLLOW_UP.label,
+                ),
+            ),
+        },
+    )
 
 
 @login_required

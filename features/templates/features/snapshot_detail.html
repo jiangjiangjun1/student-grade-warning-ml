@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}特征快照 #{{ snapshot.pk }} | 学业预警中心{% endblock %}
+{% block page_title %}特征快照 #{{ snapshot.pk }}{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">{{ snapshot.course_offering|offering_label }}</h2>
+      <div class="student-id">批次 #{{ snapshot.batch.pk }} · {{ snapshot.batch.original_filename }}</div>
+    </div>
+    <span class="status-badge {{ snapshot.status|status_class }}">{{ snapshot.get_status_display }}</span>
+  </div>
+  <div class="definition-list">
+    <div><dt>截止时间</dt><dd>{{ snapshot.cutoff_at }}</dd></div>
+    <div><dt>构建人</dt><dd>{{ snapshot.created_by|person_name }}</dd></div>
+    <div><dt>记录数</dt><dd>{{ snapshot.record_count }}</dd></div>
+    <div><dt>数据版本</dt><dd>{{ snapshot.schema_version }}</dd></div>
+  </div>
+</section>
+
+<section class="snapshot-layout">
+  <article class="panel">
+    <div class="panel-header">
+      <div><h2 class="panel-title">特征目录 <span class="count-badge">{{ feature_schema|length }}</span></h2></div>
+    </div>
+    <div class="feature-catalog">
+      {% for item in feature_schema %}
+        <div class="feature-catalog-item">
+          <div><strong>{{ item.field|feature_label }}</strong><span>{{ item.coverage|ratio:1 }}%</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:{{ item.coverage|ratio:1 }}%;--bar:var(--primary)"></div></div>
+        </div>
+      {% empty %}
+        <div class="empty-state"><i class="bi bi-layers"></i><div>暂无特征定义</div></div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-header">
+      <div><h2 class="panel-title">学生特征记录 <span class="count-badge">{{ records|length }}</span></h2></div>
+    </div>
+    <form class="filter-bar" method="get">
+      <div class="filter-field" style="min-width:260px">
+        <label for="snapshot-student-search">学生</label>
+        <input class="form-input" id="snapshot-student-search" type="search" name="q" value="{{ query }}" placeholder="输入学号或姓名">
+      </div>
+      <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-search"></i> 查找</button>
+    </form>
+    <div class="table-shell">
+      <table class="data-table">
+        <thead><tr><th>学生</th><th>完整度</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+          {% for record in records %}
+            <tr>
+              <td><div class="student-cell"><div class="student-avatar">{{ record.enrollment.student.display_name|first_char }}</div><div><div class="student-name">{{ record.enrollment.student.display_name }}</div><div class="student-id">{{ record.enrollment.student.student_no }}</div></div></div></td>
+              <td>{{ record.completeness|percent }}</td>
+              <td>{% if record.is_insufficient %}<span class="status-badge risk-insufficient">数据不足</span>{% else %}<span class="status-badge status-success">特征完整</span>{% endif %}</td>
+              <td><a class="btn btn-ghost btn-sm" href="?record={{ record.pk }}{% if query %}&q={{ query|urlencode }}{% endif %}">查看特征</a></td>
+            </tr>
+          {% empty %}
+            <tr><td class="table-empty" colspan="4">当前范围内没有学生记录。</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
+
+{% if selected_record %}
+<section class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">{{ selected_record.enrollment.student.display_name }} 的特征值</h2>
+      <div class="student-id">{{ selected_record.enrollment.student.student_no }} · 完整度 {{ selected_record.completeness|percent }}</div>
+    </div>
+    {% if selected_record.is_insufficient %}<span class="status-badge risk-insufficient">数据不足</span>{% else %}<span class="status-badge status-success">特征完整</span>{% endif %}
+  </div>
+  <div class="feature-value-grid">
+    {% for item in selected_values %}
+      <div class="metric-mini"><span>{{ item.field|feature_label }}</span><b>{{ item.value|ratio }}</b></div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

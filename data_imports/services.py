@@ -26,8 +26,10 @@ from .labels import (
     HEADER_ALIASES,
     OUTCOME_HEADER_LABELS,
     OUTCOME_HEADERS,
+    OUTCOME_TEMPLATE_HEADERS,
     PROCESS_HEADER_LABELS,
     PROCESS_HEADERS,
+    PROCESS_TEMPLATE_HEADERS,
 )
 
 
@@ -187,7 +189,12 @@ def import_dataset(uploaded_file, import_type, user):
             valid_rows=0,
         )
 
-    if headers != expected_headers:
+    named_headers = (
+        expected_headers[0],
+        "student_name",
+        *expected_headers[1:],
+    )
+    if headers not in {expected_headers, named_headers}:
         _add_error(
             errors,
             batch,
@@ -299,12 +306,12 @@ def import_dataset(uploaded_file, import_type, user):
 
 def import_template_csv(import_type):
     if import_type == DatasetBatch.ImportType.PROCESS:
-        headers = PROCESS_HEADER_LABELS
+        headers = PROCESS_TEMPLATE_HEADERS
     elif import_type in {
         DatasetBatch.ImportType.HISTORICAL_OUTCOME,
         DatasetBatch.ImportType.FOLLOW_UP,
     }:
-        headers = OUTCOME_HEADER_LABELS
+        headers = OUTCOME_TEMPLATE_HEADERS
     else:
         raise ValueError(f"Unsupported import type: {import_type}")
     output = io.StringIO()
@@ -384,6 +391,26 @@ def _resolve_enrollment(row, user, errors, batch, row_number):
             "学生不在该课程班",
         )
         return None, None
+    if "student_name" in row:
+        student_name = (row.get("student_name") or "").strip()
+        if not student_name:
+            _add_error(
+                errors,
+                batch,
+                row_number,
+                "student_name",
+                "STUDENT_NAME_REQUIRED",
+                "姓名不能为空",
+            )
+        elif student_name != enrollment.student.display_name:
+            _add_error(
+                errors,
+                batch,
+                row_number,
+                "student_name",
+                "STUDENT_NAME_MISMATCH",
+                "姓名与学号对应学生不一致",
+            )
     return enrollment, offering
 
 
