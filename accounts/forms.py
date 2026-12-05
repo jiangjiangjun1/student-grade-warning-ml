@@ -103,3 +103,58 @@ class TeacherAccountForm(forms.Form):
             except forms.ValidationError as error:
                 self.add_error("password1", error)
         return cleaned_data
+
+
+class TeacherAccountEditForm(forms.Form):
+    display_name = forms.CharField(
+        label="教师姓名",
+        max_length=80,
+        widget=forms.TextInput(attrs={"class": "form-input"}),
+    )
+    is_active = forms.BooleanField(
+        label="启用账号",
+        required=False,
+    )
+    password1 = forms.CharField(
+        label="新密码",
+        required=False,
+        strip=False,
+        widget=forms.PasswordInput(
+            attrs={
+                "class": "form-input",
+                "autocomplete": "new-password",
+            }
+        ),
+    )
+    password2 = forms.CharField(
+        label="确认新密码",
+        required=False,
+        strip=False,
+        widget=forms.PasswordInput(
+            attrs={
+                "class": "form-input",
+                "autocomplete": "new-password",
+            }
+        ),
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        password1 = cleaned_data.get("password1")
+        password2 = cleaned_data.get("password2")
+        if password1 or password2:
+            if password1 != password2:
+                self.add_error(
+                    "password2",
+                    "两次输入的新密码不一致",
+                )
+            elif password1:
+                try:
+                    validate_password(password1, self.user)
+                except forms.ValidationError as error:
+                    self.add_error("password1", error)
+        return cleaned_data

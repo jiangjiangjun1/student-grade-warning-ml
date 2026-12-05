@@ -276,15 +276,22 @@ def generate_synthetic_dataset(
     }
 
     snapshots = {}
+    offering_counts = (
+        frame.groupby("offering_key").size().astype(int).to_dict()
+    )
     for index, (offering_key, offering) in enumerate(offerings.items()):
+        row_count = offering_counts[offering_key]
         batch = DatasetBatch.objects.create(
             import_type=DatasetBatch.ImportType.PROCESS,
             uploaded_by=actor,
             source_file=f"dataset_batches/synthetic-{seed}-{index}.csv",
             original_filename=f"synthetic-{seed}-{index}.csv",
             file_sha256=f"{seed:02d}{index:062d}",
-            file_size=record_count,
+            file_size=row_count,
             status=DatasetBatch.Status.FEATURE_READY,
+            total_rows=row_count,
+            valid_rows=row_count,
+            invalid_rows=0,
         )
         snapshots[offering_key] = FeatureSnapshot.objects.create(
             batch=batch,
@@ -319,6 +326,9 @@ def generate_synthetic_dataset(
         file_sha256=f"{seed:02d}" + "9" * 62,
         file_size=record_count,
         status=DatasetBatch.Status.VALIDATED,
+        total_rows=record_count,
+        valid_rows=record_count,
+        invalid_rows=0,
     )
     outcomes = []
     for row in frame.itertuples(index=False):

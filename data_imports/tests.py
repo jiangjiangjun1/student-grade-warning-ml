@@ -676,3 +676,39 @@ class ImportPageTests(ImportTestCase):
         )
 
         self.assertContains(response, "作业平均分")
+
+    def test_batch_pages_distinguish_total_and_error_rows(self):
+        from data_imports.services import import_dataset
+
+        teacher = self.make_user("teacher-batch-rows", "TEACHER")
+        offering = self.make_enrollment(teacher, "S0001")
+        row = process_row("S0001", offering.pk)
+        row["assignment_average_score"] = "101"
+        row["attendance_rate"] = "2"
+        result = import_dataset(
+            csv_upload(
+                PROCESS_HEADERS,
+                [row],
+                name="row-errors.csv",
+            ),
+            "PROCESS",
+            teacher,
+        )
+        self.client.force_login(teacher)
+
+        batch_list = self.client.get(reverse("import-batch-list"))
+        batch_detail = self.client.get(
+            reverse("import-batch-detail", args=[result.batch.pk])
+        )
+
+        self.assertEqual(result.batch.total_rows, 1)
+        self.assertEqual(result.batch.invalid_rows, 1)
+        self.assertEqual(result.batch.errors.count(), 2)
+        self.assertContains(batch_list, "文件总行数")
+        self.assertContains(batch_list, "错误行数")
+        self.assertContains(batch_detail, "文件总行数")
+        self.assertContains(batch_detail, "错误行数")
+        self.assertContains(batch_detail, "查看错误明细（1 行）")
+        self.assertContains(batch_detail, "第 2 行")
+        self.assertContains(batch_detail, "作业平均分")
+        self.assertContains(batch_detail, "出勤率")
