@@ -310,3 +310,37 @@ class FeatureSnapshotPageTests(FeatureSnapshotTestCase):
         )
         self.assertContains(response, f"#{snapshot_a.pk}")
         self.assertNotContains(response, f"#{snapshot_b.pk}")
+
+    def test_snapshot_detail_shows_features_teacher_name_and_chinese_offering(self):
+        teacher = self.make_user("teacher-name", "TEACHER")
+        teacher.first_name = "林"
+        teacher.last_name = "老师"
+        teacher.save(update_fields=["first_name", "last_name"])
+        offering, _ = self.make_enrollment(teacher, "S0001")
+        batch = self.import_process_batch(teacher, offering)
+        snapshot = self.build_snapshot(batch, offering, teacher).snapshot
+        self.client.force_login(teacher)
+
+        response = self.client.get(
+            reverse("feature-snapshot-detail", args=[snapshot.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "作业完成率")
+        self.assertContains(response, "林老师")
+        self.assertContains(response, "2026-2027学年第一学期")
+        self.assertContains(response, "程序设计基础")
+
+    def test_teacher_cannot_open_another_teachers_snapshot_detail(self):
+        teacher_a = self.make_user("teacher-detail-a", "TEACHER")
+        teacher_b = self.make_user("teacher-detail-b", "TEACHER")
+        offering, _ = self.make_enrollment(teacher_a, "S0001")
+        batch = self.import_process_batch(teacher_a, offering)
+        snapshot = self.build_snapshot(batch, offering, teacher_a).snapshot
+        self.client.force_login(teacher_b)
+
+        response = self.client.get(
+            reverse("feature-snapshot-detail", args=[snapshot.pk])
+        )
+
+        self.assertEqual(response.status_code, 404)
