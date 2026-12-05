@@ -269,3 +269,137 @@ class PageFoundationTests(TestCase):
         self.assertIn("password2", mismatch.errors)
         self.assertFalse(weak.is_valid())
         self.assertIn("password1", weak.errors)
+
+
+class TeacherAccountLifecycleTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.admin = User.objects.create_user(
+            username="lifecycle-admin",
+            password="test-password",
+            is_superuser=True,
+        )
+        apps.get_model("accounts", "UserProfile").objects.create(
+            user=cls.admin,
+            role="ADMIN",
+        )
+        cls.teacher = User.objects.create_user(
+            username="lifecycle-teacher",
+            password="OldPass-2026",
+            first_name="林老师",
+        )
+        cls.teacher_profile = apps.get_model(
+            "accounts", "UserProfile"
+        ).objects.create(
+            user=cls.teacher,
+            role="TEACHER",
+        )
+
+    def test_admin_can_update_teacher_without_changing_username(self):
+        from accounts.services import update_teacher_account
+
+        update_teacher_account(
+            actor=self.admin,
+            user_id=self.teacher.pk,
+            display_name="沈老师",
+            is_active=False,
+            password="NewPass-2026",
+        )
+
+        self.teacher.refresh_from_db()
+        self.assertEqual(self.teacher.username, "lifecycle-teacher")
+        self.assertEqual(self.teacher.first_name, "沈老师")
+        self.assertFalse(self.teacher.is_active)
+        self.assertTrue(self.teacher.check_password("NewPass-2026"))
+        audit = apps.get_model("audit_logs", "AuditEvent").objects.get(
+            action="ACCOUNT",
+            details__action="UPDATED",
+        )
+        self.assertEqual(audit.actor, self.admin)
+
+    def test_admin_can_soft_delete_find_and_restore_teacher(self):
+        from accounts.services import (
+            delete_teacher_account,
+            restore_teacher_account,
+        )
+
+        delete_teacher_account(
+            actor=self.admin,
+            user_id=self.teacher.pk,
+        )
+        self.teacher.refresh_from_db()
+        self.teacher_profile.refresh_from_db()
+        self.assertFalse(self.teacher.is_active)
+        self.assertIsNotNone(self.teacher_profile.deleted_at)
+        self.assertEqual(self.teacher_profile.deleted_by, self.admin)
+        self.assertTrue(
+            get_user_model().objects.filter(pk=self.teacher.pk).exists()
+        )
+
+        restore_teacher_account(
+            actor=self.admin,
+            user_id=self.teacher.pk,
+        )
+        self.teacher.refresh_from_db()
+        self.teacher_profile.refresh_from_db()
+        self.assertIsNone(self.teacher_profile.deleted_at)
+        self.assertIsNone(self.teacher_profile.deleted_by)
+        self.assertFalse(self.teacher.is_active)
+        self.assertEqual(
+            set(
+                apps.get_model("audit_logs", "AuditEvent")
+                .objects.filter(action="ACCOUNT")
+                .values_list("details__action", flat=True)
+            ),
+            {"DELETED", "RESTORED"},
+        )
+
+    def test_deleted_teacher_session_is_terminated_on_next_request(self):
+        from accounts.services import delete_teacher_account
+
+        self.client.force_login(self.teacher)
+        delete_teacher_account(
+            actor=self.admin,
+            user_id=self.teacher.pk,
+        )
+
+        response = self.client.get(reverse("teacher-dashboard"))
+
+        self.assertRedirects(response, reverse("login"))
+
+    def test_teacher_cannot_update_or_delete_accounts(self):
+        from accounts.services import (
+            AccountManagementError,
+            delete_teacher_account,
+            update_teacher_account,
+        )
+
+        with self.assertRaises(AccountManagementError):
+            update_teacher_account(
+                actor=self.teacher,
+                user_id=self.teacher.pk,
+                display_name="越权修改",
+                is_active=True,
+            )
+
+        with self.assertRaises(AccountManagementError):
+            delete_teacher_account(
+                actor=self.teacher,
+                user_id=self.teacher.pk,
+            )
+
+    def test_edit_form_rejects_mismatched_new_passwords(self):
+        from accounts.forms import TeacherAccountEditForm
+
+        form = TeacherAccountEditForm(
+            {
+                "display_name": "林老师",
+                "password1": "NewPass-2026",
+                "password2": "DifferentPass-2026",
+            },
+            user=self.teacher,
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("password2", form.errors)

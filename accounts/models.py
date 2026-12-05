@@ -17,6 +17,14 @@ class UserProfile(models.Model):
         choices=Role.choices,
         default=Role.TEACHER,
     )
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="deleted_user_profiles",
+    )
 
     def __str__(self):
         return f"{self.user.get_username()} ({self.get_role_display()})"
