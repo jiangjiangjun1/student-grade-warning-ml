@@ -403,3 +403,80 @@ class TeacherAccountLifecycleTests(TestCase):
 
         self.assertFalse(form.is_valid())
         self.assertIn("password2", form.errors)
+
+    def test_admin_can_edit_teacher_from_management_page(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("admin-teacher-edit", args=[self.teacher.pk]),
+            {
+                "display_name": "周老师",
+                "is_active": "on",
+                "password1": "",
+                "password2": "",
+            },
+        )
+
+        self.assertRedirects(response, reverse("admin-management"))
+        self.teacher.refresh_from_db()
+        self.assertEqual(self.teacher.first_name, "周老师")
+        self.assertTrue(self.teacher.is_active)
+
+        edit_page = self.client.get(
+            reverse("admin-teacher-edit", args=[self.teacher.pk])
+        )
+        self.assertContains(edit_page, "lifecycle-teacher")
+        self.assertContains(edit_page, "readonly")
+
+    def test_management_default_hides_deleted_accounts(self):
+        from accounts.services import delete_teacher_account
+
+        delete_teacher_account(
+            actor=self.admin,
+            user_id=self.teacher.pk,
+        )
+        self.client.force_login(self.admin)
+
+        current = self.client.get(reverse("admin-management"))
+        deleted = self.client.get(
+            reverse("admin-management"),
+            {"account_status": "deleted"},
+        )
+
+        self.assertNotContains(current, "lifecycle-teacher")
+        self.assertContains(deleted, "lifecycle-teacher")
+        self.assertContains(deleted, "已删除")
+
+    def test_admin_can_delete_and_restore_from_management_actions(self):
+        self.client.force_login(self.admin)
+
+        deleted = self.client.post(
+            reverse("admin-management"),
+            {
+                "action": "delete_teacher",
+                "user_id": self.teacher.pk,
+            },
+        )
+        self.assertRedirects(deleted, reverse("admin-management"))
+        self.teacher_profile.refresh_from_db()
+        self.assertIsNotNone(self.teacher_profile.deleted_at)
+
+        restored = self.client.post(
+            reverse("admin-management"),
+            {
+                "action": "restore_teacher",
+                "user_id": self.teacher.pk,
+            },
+        )
+        self.assertRedirects(restored, reverse("admin-management"))
+        self.teacher_profile.refresh_from_db()
+        self.assertIsNone(self.teacher_profile.deleted_at)
+
+    def test_teacher_cannot_open_teacher_edit_route(self):
+        self.client.force_login(self.teacher)
+
+        response = self.client.get(
+            reverse("admin-teacher-edit", args=[self.teacher.pk])
+        )
+
+        self.assertEqual(response.status_code, 403)
