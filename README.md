@@ -27,6 +27,34 @@ python -m venv .venv
 - 教师：`teacher-demo` / `demo123456`
 - 教务：`admin-demo` / `demo123456`
 
+## 训练三种模型
+
+训练命令一次训练并比较逻辑回归、随机森林和 XGBoost。运行前需要：
+
+- 已有校验通过的过程数据批次和特征快照。
+- 已有对应的历史期末结果。
+- 训练数据同时包含及格和不及格样本。
+- 最后一个学期至少有 4 名学生，用于建立独立测试集。
+
+本地演示环境可先刷新数据：
+
+```bash
+.venv/bin/python manage.py seed_demo_data --reset --yes
+```
+
+执行训练：
+
+```bash
+.venv/bin/python manage.py train_models \
+  --username admin-demo \
+  --seed 42 \
+  --estimators 100
+```
+
+命令会创建三个“已评估”模型版本，根据验证集选出最优模型，并只为该模型计算最终测试集指标。训练完成后，使用教务管理员登录“模型中心”，点击目标模型的“启用”按钮。
+
+`--estimators` 控制随机森林和 XGBoost 的树数量；提高该值会增加训练时间。V1 不进行压力、并发或 P95 性能测试。
+
 ## 验证
 
 ```bash
