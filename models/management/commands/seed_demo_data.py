@@ -172,6 +172,7 @@ class Command(BaseCommand):
         matched_enrollment_ids = set(
             first_run.records.values_list("enrollment_id", flat=True)
         )
+        followup_count = 0
         for outcome in outcomes:
             if outcome.enrollment_id not in matched_enrollment_ids:
                 continue
@@ -181,6 +182,18 @@ class Command(BaseCommand):
                 final_total_score=outcome.final_total_score,
                 published_at=outcome.published_at + timedelta(days=1),
             )
+            followup_count += 1
+        followup_batch.total_rows = followup_count
+        followup_batch.valid_rows = followup_count
+        followup_batch.invalid_rows = 0
+        followup_batch.save(
+            update_fields=[
+                "total_rows",
+                "valid_rows",
+                "invalid_rows",
+                "updated_at",
+            ]
+        )
         evaluate_predictions(first_run.pk, followup_batch.pk, teacher)
 
         self.stdout.write(

@@ -18,7 +18,11 @@ from django.contrib import admin
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import include, path
 
-from accounts.views import dashboard, management_dashboard
+from accounts.views import (
+    dashboard,
+    edit_teacher_account,
+    management_dashboard,
+)
 from accounts.forms import StyledAuthenticationForm
 from .views import health
 
@@ -36,6 +40,11 @@ urlpatterns = [
     path("health/", health, name="health"),
     path("courses/", include("academics.urls")),
     path("management/", management_dashboard, name="admin-management"),
+    path(
+        "management/teachers/<int:user_id>/edit/",
+        edit_teacher_account,
+        name="admin-teacher-edit",
+    ),
     path("imports/", include("data_imports.urls")),
     path("features/", include("features.urls")),
     path("models/", include("models.urls")),

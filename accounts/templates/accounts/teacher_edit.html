@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}编辑教师账号 | 学业预警中心{% endblock %}
+{% block page_title %}编辑教师账号{% endblock %}
+{% block content %}
+<section class="panel" style="max-width:760px">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">{{ teacher.username }}</h2>
+      <div class="student-id">登录账号创建后不可修改</div>
+    </div>
+  </div>
+  <form method="post" class="form-stack">
+    {% csrf_token %}
+    {% if form.errors %}
+      <div class="app-message error" role="alert">
+        {% for field in form %}{% for error in field.errors %}<div>{{ field.label }}：{{ error }}</div>{% endfor %}{% endfor %}
+      </div>
+    {% endif %}
+    <div class="form-row">
+      <label for="teacher-username">登录账号</label>
+      <input class="form-input" id="teacher-username" value="{{ teacher.username }}" readonly>
+    </div>
+    <div class="form-row">
+      <label for="{{ form.display_name.id_for_label }}">{{ form.display_name.label }}</label>
+      {{ form.display_name }}
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label for="{{ form.password1.id_for_label }}">{{ form.password1.label }}</label>
+        {{ form.password1 }}
+      </div>
+      <div class="form-row">
+        <label for="{{ form.password2.id_for_label }}">{{ form.password2.label }}</label>
+        {{ form.password2 }}
+      </div>
+    </div>
+    <div class="form-actions">
+      <label class="checkbox-row">{{ form.is_active }} <span>{{ form.is_active.label }}</span></label>
+      <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle"></i> 保存修改</button>
+      <a class="btn btn-secondary" href="{% url 'admin-management' %}">取消</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

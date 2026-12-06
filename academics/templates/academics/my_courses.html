@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ui_tags %}
 {% block title %}我的课程 | 学业预警中心{% endblock %}
 {% block page_title %}我的课程{% endblock %}
 
@@ -20,7 +21,7 @@
           <tr>
             <td><strong>{{ offering.course.code }} · {{ offering.course.name }}</strong><div class="student-id">{{ offering.class_code }}</div></td>
             <td>{{ offering.term.code }}</td>
-            <td>{{ offering.teacher.get_username }}</td>
+            <td>{{ offering.teacher|person_name }}</td>
             <td>{{ offering.enrollment_count }}</td>
             <td>第 {{ offering.cutoff_week }} 周末<br><span class="student-id">{{ offering.cutoff_at }}</span></td>
             <td>
