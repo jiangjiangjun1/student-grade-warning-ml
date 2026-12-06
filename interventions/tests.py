@@ -23,6 +23,8 @@ class InterventionWorkflowTests(TestCase):
         cls.teacher_a = User.objects.create_user(
             username="teacher-a",
             password="test-password",
+            first_name="王",
+            last_name="老师",
         )
         apps.get_model("accounts", "UserProfile").objects.create(
             user=cls.teacher_a,
@@ -31,6 +33,8 @@ class InterventionWorkflowTests(TestCase):
         cls.teacher_b = User.objects.create_user(
             username="teacher-b",
             password="test-password",
+            first_name="李",
+            last_name="老师",
         )
         apps.get_model("accounts", "UserProfile").objects.create(
             user=cls.teacher_b,
@@ -277,6 +281,8 @@ class InterventionWorkflowTests(TestCase):
         denied = self.client.get(reverse("intervention-detail", args=[case.pk]))
 
         self.assertContains(listing, f"#{case.pk}")
+        self.assertContains(listing, "王老师")
+        self.assertNotContains(listing, "teacher-a")
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(denied.status_code, 404)
 

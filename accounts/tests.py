@@ -67,6 +67,8 @@ class PageFoundationTests(TestCase):
         cls.teacher = User.objects.create_user(
             username="teacher-page",
             password="test-password",
+            first_name="林",
+            last_name="老师",
         )
         apps.get_model("accounts", "UserProfile").objects.create(
             user=cls.teacher,
@@ -111,6 +113,8 @@ class PageFoundationTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "CS101")
+        self.assertContains(response, "林老师")
+        self.assertNotContains(response, "teacher-page")
 
     def test_management_page_requires_admin(self):
         self.client.force_login(self.teacher)

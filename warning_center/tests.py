@@ -39,6 +39,8 @@ class PredictionWorkflowTests(TestCase):
         cls.teacher_a = User.objects.create_user(
             username="teacher-a",
             password="test-password",
+            first_name="王",
+            last_name="老师",
         )
         apps.get_model("accounts", "UserProfile").objects.create(
             user=cls.teacher_a,
@@ -276,6 +278,19 @@ class PredictionWorkflowTests(TestCase):
             response,
             reverse("intervention-detail", args=[case.pk]),
         )
+
+    def test_prediction_run_list_displays_creator_name(self):
+        self.run_prediction(
+            snapshot=self.snapshot_a,
+            actor=self.teacher_a,
+            request_key="creator-name-check",
+        )
+        self.client.force_login(self.teacher_a)
+
+        response = self.client.get(reverse("prediction-run-list"))
+
+        self.assertContains(response, "王老师")
+        self.assertNotContains(response, "teacher-a")
 
     def test_warning_list_filters_and_displays_both_batch_sources(self):
         run = self.run_prediction(

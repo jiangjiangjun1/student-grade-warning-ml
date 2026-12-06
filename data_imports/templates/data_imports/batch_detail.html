@@ -15,7 +15,7 @@
   </div>
   <div class="definition-list" style="margin-top:24px">
     <div><dt>文件 SHA-256</dt><dd>{{ batch.file_sha256 }}</dd></div>
-    <div><dt>操作者</dt><dd>{{ batch.uploaded_by.get_username }}</dd></div>
+    <div><dt>操作者</dt><dd>{{ batch.uploaded_by|person_name }}</dd></div>
   </div>
 </section>
 <section class="panel">

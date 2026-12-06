@@ -105,7 +105,7 @@
     <div class="panel-header"><div><h2 class="panel-title">课程班与授课分配</h2></div></div>
     <div class="table-shell"><table class="data-table">
       <thead><tr><th>课程班</th><th>学期</th><th>教师</th></tr></thead>
-      <tbody>{% for offering in offerings %}<tr><td><strong>{{ offering.course.code }} · {{ offering.class_code }}</strong><div class="student-id">{{ offering.course.name }}</div></td><td>{{ offering.term.code }}</td><td>{{ offering.teacher.get_username }}</td></tr>{% empty %}<tr><td class="table-empty" colspan="3">暂无课程班。</td></tr>{% endfor %}</tbody>
+      <tbody>{% for offering in offerings %}<tr><td><strong>{{ offering.course.code }} · {{ offering.class_code }}</strong><div class="student-id">{{ offering.course.name }}</div></td><td>{{ offering.term.code }}</td><td>{{ offering.teacher|person_name }}</td></tr>{% empty %}<tr><td class="table-empty" colspan="3">暂无课程班。</td></tr>{% endfor %}</tbody>
     </table></div>
   </article>
 </section>

@@ -19,7 +19,7 @@
             <td><span class="status-badge {{ batch.status|status_class }}">{{ batch.get_status_display }}</span></td>
             <td>{{ batch.total_rows }}</td>
             <td>{{ batch.invalid_rows }}</td>
-            <td>{{ batch.uploaded_by.get_username }}</td>
+            <td>{{ batch.uploaded_by|person_name }}</td>
             <td>{{ batch.created_at }}</td>
           </tr>
         {% empty %}

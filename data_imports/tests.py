@@ -618,6 +618,34 @@ class ImportPageTests(ImportTestCase):
         self.assertContains(response, "teacher-a.csv")
         self.assertNotContains(response, "teacher-b.csv")
 
+    def test_batch_operator_displays_teacher_name(self):
+        from data_imports.services import import_dataset
+
+        teacher = self.make_user("teacher-operator", "TEACHER")
+        teacher.first_name = "陈"
+        teacher.last_name = "老师"
+        teacher.save(update_fields=["first_name", "last_name"])
+        offering = self.make_enrollment(teacher, "S0001")
+        result = import_dataset(
+            csv_upload(
+                PROCESS_HEADERS,
+                [process_row("S0001", offering.pk)],
+            ),
+            "PROCESS",
+            teacher,
+        )
+        self.client.force_login(teacher)
+
+        batch_list = self.client.get(reverse("import-batch-list"))
+        batch_detail = self.client.get(
+            reverse("import-batch-detail", args=[result.batch.pk])
+        )
+
+        self.assertContains(batch_list, "陈老师")
+        self.assertNotContains(batch_list, "teacher-operator")
+        self.assertContains(batch_detail, "陈老师")
+        self.assertNotContains(batch_detail, "teacher-operator")
+
     def test_process_template_contains_exact_headers(self):
         teacher = self.make_user("teacher-a", "TEACHER")
         self.client.force_login(teacher)

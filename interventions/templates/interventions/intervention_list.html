@@ -20,7 +20,7 @@
             <td>{{ case.prediction.run.snapshot.course_offering.course.name }} · {{ case.prediction.run.snapshot.course_offering.class_code }}</td>
             <td><span class="status-badge {{ case.prediction.risk_level|risk_class }}">{{ case.prediction.get_risk_level_display }}</span></td>
             <td><span class="status-badge {{ case.status|status_class }}">{{ case.get_status_display }}</span></td>
-            <td>{{ case.owner.get_username }}</td>
+            <td>{{ case.owner|person_name }}</td>
             <td>{{ case.updated_at }}</td>
             <td><a class="btn btn-ghost btn-sm" href="{% url 'intervention-detail' case.pk %}">查看详情</a></td>
           </tr>
